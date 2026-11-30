@@ -1,0 +1,105 @@
+name: Deploy Closed Testing
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-alpha-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.PLAY_ALPHA_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: google-play-alpha
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for a release version
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -eu
+          previous=$(git show "$BEFORE:app/pubspec.yaml")
+          before_version=$(printf '%s\n' "$previous" | awk '/^version:[[:space:]]/ { print $2; exit }')
+          current_version=$(awk '/^version:[[:space:]]/ { print $2; exit }' app/pubspec.yaml)
+          if [ "$before_version" = "$current_version" ]; then
+            echo 'No version change in this push.'
+            exit 0
+          fi
+          make verify-version BASE_REF="$BEFORE"
+          echo 'release=true' >> "$GITHUB_OUTPUT"
+
+      - name: Configure Flutter and Android
+        if: steps.version.outputs.release == 'true'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.21.0
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        if: steps.version.outputs.release == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android build and test dependencies
+        if: steps.version.outputs.release == 'true'
+        run: |
+          set -eu
+          flutter config --jdk-dir="$JAVA_HOME"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsqlite3-dev
+
+      - name: Verify the release commit
+        if: steps.version.outputs.release == 'true'
+        run: make verify FLUTTER=flutter DART=dart
+
+      - name: Build signed Android App Bundle
+        if: steps.version.outputs.release == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
+          umask 077
+          trap 'rm -f app/android/key.properties app/android/app/play-upload.jks' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/android/app/play-upload.jks
+          cat > app/android/key.properties <<EOF
+          storeFile=play-upload.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+          unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
+          make build-aab FLUTTER=flutter
+
+      - name: Upload to Google Play closed testing
+        if: steps.version.outputs.release == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.github.tiltozavr2545.framebook
+          releaseFiles: app/build/app/outputs/bundle/release/app-release.aab
+          tracks: alpha
+          status: completed

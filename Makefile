@@ -10,7 +10,7 @@ TEST_ARGS ?=
 APP_VERSION := $(shell awk '/^version:/ {print $$2; exit}' $(APP_DIR)/pubspec.yaml)
 APK_SYMBOLS := build/symbols/$(APP_VERSION)
 
-.PHONY: help codegen deps format-check analyze test test-scripts test-coverage verify verify-version bump-build bump-patch bump-minor bump-major build-apk build-apk-check pre-commit pre-push install-hooks uninstall-hooks
+.PHONY: help codegen deps format-check analyze test test-scripts test-coverage verify verify-version bump-build bump-patch bump-minor bump-major build-apk build-aab build-apk-check pre-commit pre-push install-hooks uninstall-hooks
 
 help:
 	@printf '%s\n' \
@@ -23,6 +23,7 @@ help:
 		'make bump-minor      Bump versionName minor + versionCode (0.1.0 -> 0.2.0)' \
 		'make bump-major      Bump versionName major + versionCode (0.1.0 -> 1.0.0)' \
 		'make build-apk       Build the signed release APK (needs android/key.properties)' \
+		'make build-aab       Build the signed Android App Bundle for Google Play' \
 		'make build-apk-check Compile-check the release APK with the debug key' \
 		'make pre-commit      Run fast checks used by the pre-commit hook' \
 		'make pre-push        Run checks plus the release compile check' \
@@ -75,6 +76,9 @@ bump-major:
 # (docs/operations.md). Fails without android/key.properties by design.
 build-apk:
 	cd $(APP_DIR) && $(FLUTTER) build apk --release --split-debug-info=$(APK_SYMBOLS)
+
+build-aab:
+	cd $(APP_DIR) && $(FLUTTER) build appbundle --release
 
 # -PallowDebugSigning=true: a compile check, not a shippable build, so it opts
 # in to the debug-key fallback that a release build otherwise refuses (see

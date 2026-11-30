@@ -46,6 +46,8 @@ only in the changelog; review findings and measurements are indexed separately.
 
 ## Remaining delivery work
 
+- [ ] Complete the initial [Google Play closed testing setup](operations.md#google-play-closed-testing)
+  and verify the first automated upload to `alpha`.
 - [x] Complete the initial correctness review and documented repair passes.
 - [x] Implement the selected 0.8.4 optimization work and subsequent
   responsiveness repairs; retain their host measurements in review reports.

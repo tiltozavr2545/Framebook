@@ -66,7 +66,7 @@ person:
 
 | Where | What | Why |
 | --- | --- | --- |
-| GitHub repository secrets | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | CI signs releases with them (`release-apk.yml`) |
+| GitHub repository secrets | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | GitHub APK signing and default Google Play upload signing |
 | `~/.config/framebook/` on the Intel Mac | `framebook-release.jks` + `key.properties` | local backup; GitHub secrets cannot be read back |
 | `app/android/key.properties` (gitignored) | a copy of `key.properties` with an absolute path to the key | local `make build-apk` |
 
@@ -92,6 +92,8 @@ Building:
   symbols in `app/build/symbols/<version+build>/`. One
   universal APK, no `--split-per-abi`: one file is simpler for friends than
   choosing an architecture.
+- `make build-aab` builds the signed Google Play bundle at
+  `app/build/app/outputs/bundle/release/app-release.aab`.
 - Without `key.properties` a release build **fails** rather than being
   silently signed with the debug key. To check that it compiles there is
   `make build-apk-check`: it explicitly allows debug signing, and CI builds
@@ -137,9 +139,55 @@ Local symbol files are under the ignored `app/build/` tree and can disappear on
 Publish only when the current request authorizes a release. Prepare a concrete
 candidate and complete applicable checks before publication.
 
-1. Update the version/build and [changelog](../CHANGELOG.md), then commit
-   the authorized release changes. Version tooling is described in
-   [development](development.md); required checks are in [testing](testing.md).
+Work on `develop`, then open a release pull request from `develop` to `main`.
+Update the version/build and [changelog](../CHANGELOG.md) for the release.
+Merge after CI passes and synchronize `develop` from the merged `main`.
+Version tooling is in [development](development.md) and required checks are in
+[testing](testing.md).
+
+### Google Play closed testing
+
+When `PLAY_ALPHA_ENABLED` is `true`, a push to `main` with a version change
+runs `deploy-closed-testing.yml`. The job checks the version against the
+previous tip of `main`, runs `make verify`, builds a signed Android App Bundle,
+and uploads it to the default **Closed testing** track (`alpha`). Use a
+versionCode higher than every versionCode already uploaded to Play. Follow the
+run for the merge commit and check the release in Play Console. Google reviews
+changes when required and applies the app's publishing settings.
+
+One-time setup:
+
+1. In [Play Console](https://play.google.com/console/), create Framebook if
+   needed and configure Closed testing, including its testers. For a new Play
+   app, configure [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+   using Framebook's existing release key as the **app signing key** so Play
+   builds can update GitHub APK installations. Use the encrypted key upload
+   instructions in Play Console. If enrolled already, compare the app signing
+   certificate with the release SHA-1 above before promising cross-channel
+   updates. If they differ, register the Play app signing SHA-1 as an additional
+   Android OAuth client in the Framebook Cloud project for Google Drive sign-in.
+2. Verify which **upload key** Play expects. By default, the workflow uses
+   Framebook's existing signing secrets. If Play expects another key, set all
+   four `ANDROID_*` secrets from the signing table in the `google-play-alpha`
+   GitHub environment to override them for this workflow. Use that upload key
+   in local signing configuration when building the first bundle for Play.
+3. If this is the first bundle for `com.github.tiltozavr2545.framebook`, build
+   it with `make build-aab` and upload it in Play Console. Complete the app and
+   track setup before using the publishing API. The next automated release
+   must use a higher `versionCode` than this first upload.
+4. [Enable the Google Play Developer API](https://developers.google.com/android-publisher/getting_started)
+   and create a service account. In Play Console, grant it app-level access to
+   Framebook with **View app information (read-only)** and **Release apps to
+   testing tracks**. Add the account's JSON key as the `PLAY_SERVICE_ACCOUNT_JSON`
+   secret in the `google-play-alpha` GitHub environment.
+5. Restrict deployments for that environment to `main`, then set the GitHub
+   repository Actions variable `PLAY_ALPHA_ENABLED` to `true`. The next
+   versioned push to `main` starts delivery. For a transient failure, rerun the
+   failed job after checking whether Play already accepted the bundle.
+
+### GitHub APK
+
+1. Prepare and merge the release pull request as described above.
 2. Create and push the matching `vX.Y.Z` tag. `release-apk.yml` checks the tag
    against `pubspec.yaml`, runs analysis/tests, builds the signed universal
    `framebook-X.Y.Z.apk`, verifies the release certificate and publishes it.
@@ -163,8 +211,8 @@ and a higher Android `versionCode`. In-app update behavior is specified in
 GitHub Actions on every push/PR: `dart format --set-exit-if-changed`, a check
 that generated code is up to date, `flutter analyze`, `flutter test`, a
 version bump check on PRs, and an APK build with the debug key. CI uses the
-[pinned SDK](development.md#sdk-and-dependencies). CI needs no secrets: tests never
-call external APIs. Only `release-apk.yml` uses the signing secrets.
+[pinned SDK](development.md#sdk-and-dependencies). CI needs no secrets because
+tests use fixtures. The two distribution workflows use signing secrets.
 
 ## CI Java and release recovery
 
