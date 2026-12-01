@@ -28,6 +28,10 @@
     padding: 40px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.12);
   }
+  @media (max-width: 480px) {
+    body { padding: 20px 12px; }
+    .card { padding: 24px; }
+  }
   h1 { font-size: 24px; margin-top: 0; }
   h2 { font-size: 18px; margin-top: 32px; }
   p, li { font-size: 15px; opacity: 0.9; }
@@ -38,51 +42,56 @@
 </style>
 </head>
 <body>
-  <div class="card">
+  <main class="card">
     <h1>Framebook — Privacy Policy</h1>
-    <p>Framebook is a personal diary of film and TV ratings for Android: you give your own score and see how it compares with Kinopoisk, IMDb and others. It has no server and no accounts of its own. This page explains what happens to your data.</p>
+    <p>Framebook is a personal film and TV diary for Android developed by Timofei Rusakov. The app keeps your library on your device and offers optional sync through your Google Drive. It works without a Framebook account or a developer-operated server for your library.</p>
 
-    <h2>What stays on your phone</h2>
+    <h2>Data Framebook handles</h2>
     <ul>
-      <li><strong>Your ratings, notes, watchlist, favourite people and pair-comparison history</strong> are stored in the app's local database on your phone.</li>
-      <li><strong>The API keys you enter</strong> (TMDB, PoiskKino, OMDb) are kept in the phone's secure storage and sent to the service each key belongs to. If you explicitly enable encrypted key sync, an encrypted copy is also stored in your own Google Drive, as described below.</li>
-      <li><strong>Settings</strong> (language, theme) stay on the phone.</li>
+      <li><strong>Your library.</strong> Ratings, notes, watchlist entries, favourite people and the catalog details associated with them.</li>
+      <li><strong>Pair-comparison history.</strong> Which film you preferred or whether you rated the pair equally, the original and resulting scores, and comparison dates.</li>
+      <li><strong>Settings and credentials.</strong> Your app preferences, the API keys you enter for TMDB, PoiskKino and OMDb, and the Google account email when you enable sync. The app remembers the selected Google account on the device and shows its email so you can identify it.</li>
     </ul>
 
-    <h2>Android system backup</h2>
-    <p>Depending on your Android backup settings, the operating system may back up ordinary app data, including ratings, notes, the watchlist, favourite people, pair-comparison history and preferences, or transfer it to another device. Framebook excludes API keys and cached vault keys from both Android cloud backup and device transfer. Enter those keys again or use the optional encrypted key restore after moving to another device.</p>
+    <h2>How your data is used</h2>
+    <p>Framebook uses your library to show your ratings, statistics and recommendations. Recommendation scoring, hidden suggestions and pair selection are handled on your device. Your ratings, notes and pair-comparison answers are excluded from requests to catalog services. Framebook operates without advertising, tracking, analytics or a crash reporting service. The developer does not sell your data.</p>
 
-    <h2>Google Drive (optional)</h2>
-    <p>If you sign in with Google in Settings → Sync and backup, Framebook asks for a single permission, <code>drive.appdata</code>: access to a hidden folder in <em>your own</em> Google Drive that only this app can see. Framebook cannot see, read or change any other file in your Drive, and it does not read your contacts, mail or anything else in your Google account. Your email address is shown only on the sync screen, so you know which account is signed in.</p>
-    <p>In that folder the app keeps one file with your ratings, notes, watchlist, favourite people and pair-comparison history, and up to seven daily copies of it — that is how your devices stay in sync and how a mistake can be undone. The data travels from your phone straight to your Google account. The developer never receives it and has no way to read it.</p>
+    <h2>Data kept on your device</h2>
+    <p>The local database stores your library and comparison history. The app also caches catalog responses and images. Language, theme and hidden suggestions stay on the device. Framebook uses Android secure storage for your API keys and any cached encryption key for optional key sync.</p>
+    <p>Depending on your Android settings, the operating system can back up or transfer ordinary app data, including your library and preferences. Android cloud backup and device transfer exclude API keys and cached encryption keys. After a transfer you can re-enter them or use an encrypted key backup you enabled in Framebook.</p>
 
-    <p>Encrypted key sync is a separate, optional switch. It stores your API keys and preferred comparison source in a separate password-encrypted file. Language and theme stay on each device. The password is not stored; a derived encryption key is remembered in the phone's secure storage so you do not have to unlock it every time. The encrypted key file is excluded from rating exports and daily rating backups. If you forget the password and lose access on your devices, the developer cannot recover it.</p>
+    <h2>Third-party services</h2>
+    <ul>
+      <li><strong>Catalog and ratings.</strong> Framebook connects directly to <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, <a href="https://poiskkino.dev/" target="_blank" rel="noopener">PoiskKino</a> and <a href="https://www.omdbapi.com/" target="_blank" rel="noopener">OMDb</a> to retrieve titles, posters and public scores. Depending on the request, the provider receives its API key, search text, catalog IDs or filters. Each provider handles those requests under its own privacy policy.</li>
+      <li><strong>Updates.</strong> Framebook checks GitHub Releases on startup and when you request a check. A successful automatic check is reused for 24 hours. GitHub receives standard connection information such as your IP address. Requests for release information carry no library data or catalog API keys.</li>
+    </ul>
 
-    <h2>Film data</h2>
-    <p>To show titles, posters and ratings, the app sends requests to <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>, <a href="https://poiskkino.dev" target="_blank" rel="noopener">PoiskKino</a> and <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> with the keys you entered: search text, catalog ids of titles or people, and filters used for local statistics and recommendations. Those services' own privacy policies apply to those requests. Recommendation scoring happens on your phone; your numerical ratings and notes are never sent to those services. Hidden recommendation preferences stay on the device.</p>
+    <h2>Optional Google Drive sync</h2>
+    <p>When you sign in with Google from <strong>Settings → Sync and backup</strong>, Framebook requests the <code>drive.appdata</code> scope. It lets Framebook read and write its hidden app data folder in your Google Drive. Access is limited to that folder. The app transfers data directly between your device and Google Drive over HTTPS.</p>
+    <p>Framebook stores a sync file for your library and comparison history and keeps up to seven daily copies from days when synced data changed. Sync records can also contain catalog details and compact deletion records that prevent an older device from restoring a deleted entry. If you choose to repair an unreadable sync file, Framebook may keep a copy of the damaged original in the same folder.</p>
+    <p>Encrypted key sync is a separate option. It stores your catalog API keys and preferred comparison source in a separate password-encrypted file. Your device caches the derived encryption key in secure storage and discards the password after deriving it. Rating exports and daily rating backups exclude the encrypted key file. The developer cannot recover a lost vault password.</p>
+    <p>Framebook's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
 
-    <h2>Pair comparisons</h2>
-    <p>Pair calibration records which of two films you preferred or whether you enjoyed them equally, their original and resulting scores, and comparison dates. Pair selection and score corrections run on your phone. Answers travel with your library through optional Google Drive sync, daily copies and exports. Earlier comparisons remain in history after a rating is deleted or an older backup is restored, helping avoid repeated questions and retain the daily allowance. Comparison answers are not sent to catalog providers.</p>
+    <h2 id="deleting-your-data">Retention and deletion</h2>
+    <ul>
+      <li><strong>Individual entries.</strong> You can edit or delete ratings, watchlist entries and favourite people in Framebook. Changes propagate to other synced devices. Earlier daily copies and exports can retain older data. Pair comparisons remain in history to avoid repeating past comparisons and preserve the daily allowance.</li>
+      <li><strong>Google Drive.</strong> Use <strong>Settings → Sync and backup → Delete data from Google Drive</strong> to remove the sync file, daily copies, repair copies and encrypted key file. This signs the current device out and keeps local data. Other devices that stay signed in can upload their local data again. Signing out or revoking access through <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account permissions</a> stops access and leaves the existing Drive files in place.</li>
+      <li><strong>Your device and other copies.</strong> Clear the app's storage in Android settings or uninstall it to remove its local data from that device. Manage Android backups, exported files and any copies you shared separately. Framebook retains your stored library until you remove it.</li>
+    </ul>
 
-    <h2>Update checks</h2>
-    <p>Framebook checks GitHub Releases for updates on startup at most once every 24 hours after a successful check, and when you request a manual check. Failed automatic checks may retry on a later launch. GitHub receives the network request, including your IP address. The request does not include your API keys, ratings or notes.</p>
-
-    <h2>What we don't do</h2>
-    <p>No analytics, no tracking, no advertising, no crash reporting services. The developer does not sell your data.</p>
-
-    <h2 id="deleting-your-data">Deleting your data</h2>
-    <p>Deleting a rating in the app removes it on all your synced devices. To remove everything from Google Drive, use Settings → Sync and backup → Delete data from Google Drive; you can also revoke the app's access at any time at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>. Uninstalling the app deletes everything stored on the phone.</p>
+    <h2>Your choices and rights</h2>
+    <p>Use <strong>Settings → Sync and backup</strong> to export a copy of your library and manage Google Drive sync. Contact the developer about access, correction or deletion of information you have sent to the support address, or with any privacy question.</p>
 
     <h2>Children</h2>
-    <p>Framebook is not directed at children under 13 and does not knowingly collect any data from them — it collects no personal data at all.</p>
-
-    <h2>Contact</h2>
-    <p>Questions about this policy or your data: write to <a href="mailto:wstactimofei379@gmail.com">wstactimofei379@gmail.com</a>, or open an issue at <a href="https://github.com/tiltozavr2545/Framebook/issues" target="_blank" rel="noopener">github.com/tiltozavr2545/Framebook/issues</a>.</p>
+    <p>Framebook is intended for a general audience aged 13 and older. If you believe a child under 13 has sent personal information to the developer, contact the address below.</p>
 
     <h2>Changes to this policy</h2>
-    <p>If how the app handles data changes, this page is updated and the date below changes with it.</p>
+    <p>When the way Framebook handles data changes, this page and its update date are revised.</p>
 
-    <p class="updated">Last updated: November 7, 2026</p>
-  </div>
+    <h2>Contact</h2>
+    <p>Timofei Rusakov can be reached at <a href="mailto:wstactimofei379@gmail.com">wstactimofei379@gmail.com</a> for questions about Framebook or this policy.</p>
+
+    <p class="updated">Last updated <time datetime="2026-12-01">December 1, 2026</time></p>
+  </main>
 </body>
 </html>
