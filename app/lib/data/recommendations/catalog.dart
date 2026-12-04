@@ -5,19 +5,19 @@ import '../sources/tmdb/tmdb_models.dart';
 import '../work_key.dart';
 
 final trendingShelfProvider = FutureProvider.autoDispose<List<TitleSummary>>(
-  (ref) => ref.watch(tmdbProvider).trending(),
+  (ref) => loadCatalog(ref, (api) => api.trending()),
 );
 final nowPlayingShelfProvider = FutureProvider.autoDispose<List<TitleSummary>>(
-  (ref) => ref.watch(tmdbProvider).nowPlaying(),
+  (ref) => loadCatalog(ref, (api) => api.nowPlaying()),
 );
-final bestShelfProvider = FutureProvider.autoDispose<List<TitleSummary>>((
-  ref,
-) async {
-  final tmdb = ref.watch(tmdbProvider);
-  return interleaveTitles(
-    await Future.wait([tmdb.best(WorkKind.movie), tmdb.best(WorkKind.tv)]),
-  );
-});
+final bestShelfProvider = FutureProvider.autoDispose<List<TitleSummary>>(
+  (ref) => loadCatalog(
+    ref,
+    (api) async => interleaveTitles(
+      await Future.wait([api.best(WorkKind.movie), api.best(WorkKind.tv)]),
+    ),
+  ),
+);
 
 List<TitleSummary> interleaveTitles(List<List<TitleSummary>> lists) {
   final seen = <WorkKey>{};

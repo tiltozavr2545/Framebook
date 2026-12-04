@@ -2,8 +2,8 @@
 
 Discover keeps the existing horizontal poster shelves and theme. Personal
 rows are **For you**, **What to choose from my watchlist**, **Work by favourite
-people** and **Something different**. Editorial trending, cinema and all-time
-best rows remain below them. There is no backend, new account or additional
+people** and **Something different**. They appear below the trending, cinema
+and all-time-best rows. There is no backend, new account or additional
 API key; scoring happens on the device.
 
 ## Taste signals
@@ -72,8 +72,10 @@ Retry can try again. Editing favourites reuses unchanged seed, discovery and
 person jobs. Candidate and credit updates are published in 100 ms batches,
 with an immediate first useful candidate result and an unconditional final
 snapshot. Foreground state gates new recommendation and credit requests;
-resume can continue incomplete enrichment. Completed recommendation loads and
-fully populated credit indexes remain intact across foreground changes.
+resume can continue incomplete enrichment. Failed recommendation jobs can
+also retry after [network recovery](client-architecture.md#network-recovery)
+while Discover stays open. Completed recommendation loads and fully populated
+credit indexes remain intact across foreground changes.
 If a new daily pass fails without retrieving any candidates, the last useful
 session pool remains visible until a later retry succeeds. Disk HTTP caches
 retain their existing lifetimes and stale-response fallback; a never-loaded

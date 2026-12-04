@@ -107,6 +107,7 @@ as any app installation using that key.
 | Failed/overlapping preference writes, retained later selections, Retry and source-filter preservation | `features/preference_failure_test.dart` |
 | API-key layout on narrow phones with large text in both locales | `features/api_keys_layout_test.dart` |
 | Offline cards, covers, delayed images and large text | `app_test.dart`, `features/cover_viewer_test.dart`, `features/cast_layout_test.dart` |
+| Catalog recovery after a network change, stable shelf layout and late image failures | `app_test.dart`, `features/catalog_image_test.dart` |
 | Startup failure/retry and update checks | `features/startup_test.dart`, `features/update_check_test.dart`, `data/update*_test.dart` |
 | Update-dismissal storage errors, repeated actions and a newer notice during saving | `features/update_dismiss_failure_test.dart` |
 | Background-refresh queue, budgets, cancellation and lifecycle | `data/background_refresh_test.dart`, `features/background_lifecycle_test.dart` |
@@ -176,6 +177,24 @@ Recents. Repeat after explicitly dismissing the keyboard; it must stay hidden.
 Inspect real-poster tints and related-title sections with large text and an
 unreliable network; automated image tests use local stand-in artwork.
 Never start an emulator on the Intel development Mac.
+
+### Catalog recovery on Android
+
+1. Use a physical phone with a valid TMDB key and a route on which TMDB is
+   unreachable with the VPN disconnected. Install a release-signed candidate
+   over the existing installation if an update is needed.
+2. Launch Framebook and reproduce a failed catalog load. If Discover loads
+   from cache, keep that content visible and reproduce the error with an
+   uncached search or title instead.
+3. Connect the VPN while leaving Framebook open. Try Quick Settings if the
+   VPN provides a tile, then repeat by switching through the VPN app and
+   returning to Framebook. Check that the current screen recovers
+   automatically and retains the search query or title.
+4. Repeat with a saved title whose catalog details and artwork are uncached,
+   for example a title from an imported library. Check that the snapshot
+   stays readable before recovery and that the full card and missing artwork
+   appear after reconnection. During a partial Discover failure, check that
+   loading a failed shelf keeps the next shelf in place.
 
 ## Screenshot inspection
 

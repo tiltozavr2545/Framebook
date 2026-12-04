@@ -32,6 +32,8 @@ Download the universal Android APK from
 Install an update over the existing app to retain its data.
 The [API key guide](docs/api-keys.md) explains first-launch setup
 ([Russian translation](docs/api-keys.ru.md)).
+If the catalog is unavailable after launch, see
+[Android connection recovery](docs/android-troubleshooting.md#catalog-connection-recovery).
 
 Android is the supported platform. The MVP is implemented; remaining validation
 and current work are tracked in the [implementation plan](docs/implementation-plan.md).

@@ -20,7 +20,7 @@ import '../title/title_layout.dart';
 import '../title/title_routes.dart';
 
 final personProvider = FutureProvider.autoDispose.family<Person, int>(
-  (ref, id) => ref.watch(tmdbProvider).person(id),
+  (ref, id) => loadCatalog(ref, (api) => api.person(id)),
 );
 
 final _personWorker = Provider.autoDispose

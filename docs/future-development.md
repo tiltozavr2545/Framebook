@@ -5,6 +5,22 @@ Unscheduled work and unresolved product choices. Move an item to the
 it here once delivered. Completed changes belong in the
 [changelog](../CHANGELOG.md).
 
+## Turn off search history
+
+Add a setting to disable device-local search history. When it is off, hide
+Recently opened, stop saving newly opened search results, and keep search
+query text out of the on-disk response cache. Online catalog search still sends
+the current query to TMDB to retrieve results.
+
+## Adapt layouts for foldable phones
+
+Adapt navigation, title cards, lists and statistics to narrow cover displays
+and wide or square inner displays. Keep interactive controls clear of any
+hinge or fold that divides the usable area. Preserve the active screen,
+scroll position and unsaved rating edits when folding or unfolding the phone.
+Verify both displays and the transition between them before preparing dedicated
+Google Play screenshots.
+
 ## Share title links with an optional score
 
 Postponed on 2026-11-06 while HTTPS App Links hosting is unresolved.

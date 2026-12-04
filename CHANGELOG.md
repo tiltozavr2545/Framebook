@@ -601,3 +601,12 @@ Versions are listed from oldest to newest; append new entries at the end.
   and background data preparation.
 - Place high-rated posters below the chart, followed by decades and every
   rated genre rather than a short favourite-genre selection.
+
+## 0.9.7 — Startup and network recovery (build 27)
+
+- Retry failed catalog loads, searches and posters after connecting a VPN
+  or returning to the app, without having to reopen the affected screen.
+  Keep cached content available during recovery.
+- Start the main screen sooner by loading independent local settings and
+  preparing the database concurrently. Keep the top Discover shelves in
+  place as their contents and personal recommendations load.

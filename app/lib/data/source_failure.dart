@@ -21,7 +21,10 @@ enum SourceFailure {
   notFound,
 
   /// The service answered, but wrongly: 5xx, 429, a body we can't read.
-  failed,
+  failed;
+
+  bool get canRecoverOnNetworkChange =>
+      this == SourceFailure.offline || this == SourceFailure.failed;
 }
 
 final class SourceException implements Exception {

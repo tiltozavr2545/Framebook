@@ -44,21 +44,37 @@ update open library views without screen-specific invalidation.
 
 ## Startup and client ownership
 
-`main()` renders `StartupApp` immediately. Initialization opens the database,
-creates a device ID when necessary, reads preferences and keys, then injects
-them through `ProviderScope` overrides. The first main frame therefore has
-the saved locale, theme and onboarding state. Pending initialization follows
-the system theme; failed attempts close the database before Retry.
+`main()` renders `StartupApp` immediately. Database preparation runs alongside
+reads for preferences, keys, package metadata and the cache directory.
+Initialization injects the results through `ProviderScope` overrides. The
+first main frame has the saved locale, theme and onboarding state. Pending
+initialization follows the system theme. Failed attempts close the database
+before Retry, and successful attempts start cache and budget cleanup after
+the first main frame.
 
 Catalog/source providers depend on keys and content language. Search restarts
 when its client changes; generation checks prevent pages from an old client
-or query from entering the active result. Riverpod automatic retries are
-disabled; explicit Retry controls handle source failures.
+or query from entering the active result.
 
 The shared HTTP client returns 4xx/5xx responses for source-level decoding;
 transport failures remain exceptions. A service instance owns its in-memory
 failure throttles and card-request statuses. Key changes recreate it, allowing
 immediate validation/refresh without old responses replacing current status.
+
+### Network recovery
+
+The application root observes changes to the Android default network,
+including VPN routes that apply to Framebook, and returns to the foreground.
+It combines these events into one recovery signal after a 500 ms pause.
+[Android network monitoring](https://developer.android.com/develop/connectivity/network-ops/reading-network-state)
+
+Failed catalog loads and search pages can retry on that signal. A request
+that was already running can retry if it reports a recoverable failure after
+the signal. Search keeps the active query and previously loaded pages. Successful
+catalog results keep their cache lifetimes. A rejected key, a missing title
+and quota limits follow the usual [source failure rules](external-sources.md#cache-and-lifetimes).
+Offline rating cells retry within their source budgets. Riverpod's automatic
+timer-based retries remain disabled.
 
 ## Device preferences
 
@@ -185,6 +201,11 @@ Cache-age pruning uses asynchronous filesystem metadata reads.
 sizes belong to [external sources](external-sources.md). Image keys use size
 plus relative path rather than a reissued full URL. Configuration supplies
 the CDN base; a default is available before it loads.
+
+An image placeholder occupies the same bounds as the loaded image. After a
+[recovery signal](#network-recovery), a failed poster, portrait or full-screen
+image can discard its failed decoded stream and resolve through the image
+cache again. Successful images stay visible.
 
 Full-screen decoding preserves aspect ratio and up to fourfold zoom, capped
 at 4,096 pixels per side. This bounds each decoded image, not the whole process

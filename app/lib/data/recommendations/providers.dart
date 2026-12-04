@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/foreground.dart';
+import '../../app/network_recovery.dart';
 import '../latest_worker.dart';
 import '../library/favorite_people.dart';
 import '../library/library.dart';
@@ -177,6 +178,11 @@ final recommendationPoolProvider =
         return Stream.value(previous ?? const RecommendationPool());
       }
       final trend = ref.watch(trendingShelfProvider.future);
+      final network = ref.read(networkRecoveryProvider);
+      var failed = false;
+      ref.listen(networkRecoveryProvider, (_, _) {
+        if (failed) ref.invalidateSelf();
+      });
       // Attach the error handler immediately, even if preceding jobs fail first.
       final safeTrend = trend.then(
         (value) => value,
@@ -215,11 +221,14 @@ final recommendationPoolProvider =
           initialCandidates: previous?.candidates ?? const [],
         ).then(
           (_) async {
-            finished =
-                active &&
-                ref.read(foregroundProvider) &&
-                (cache.poolFor(plan.signature)?.failed ?? 0) == 0;
-            if (active) await controller.close();
+            if (!active) return;
+            failed = (cache.poolFor(plan.signature)?.failed ?? 0) > 0;
+            finished = ref.read(foregroundProvider) && !failed;
+            if (failed && network != ref.read(networkRecoveryProvider)) {
+              ref.invalidateSelf();
+            } else {
+              await controller.close();
+            }
           },
           onError: (Object error, StackTrace stack) async {
             if (active) {

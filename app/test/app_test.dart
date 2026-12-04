@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:framebook/app/app.dart';
+import 'package:framebook/app/network_recovery.dart';
 import 'package:framebook/app/preferences.dart';
 import 'package:framebook/app/router.dart';
 import 'package:framebook/data/api_keys.dart';
@@ -69,6 +70,7 @@ void main() {
     Future<void> Function(Library library)? seed,
     GoogleAccount? google,
     Reply? Function(RequestOptions request) http = apiFixtures,
+    Stream<void>? networkChanges,
   }) async {
     drive = MemoryRemote();
     // A phone-sized screen (360×780 dp) instead of the default 800×600: the
@@ -93,6 +95,8 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          if (networkChanges != null)
+            networkChangesProvider.overrideWithValue(networkChanges),
           updateChecksEnabledProvider.overrideWithValue(false),
           viewComputerProvider.overrideWithValue(const InlineViewComputer()),
           databaseProvider.overrideWithValue(db),
@@ -129,6 +133,13 @@ void main() {
     EnginePhase.sendSemanticsUpdate,
     const Duration(seconds: 10),
   );
+
+  Finder titleShelfScroll() => find
+      .descendant(
+        of: find.byKey(const PageStorageKey('title-shelves')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
 
   /// Every scenario: the tree is unmounted inside the test. When closing a
   /// `watch()` stream drift schedules a Timer, and the pending timers check
@@ -171,6 +182,79 @@ void main() {
       );
     });
   }
+
+  cardTest('Discover recovers from a blocked cold start on a route change', (
+    tester,
+  ) async {
+    final changes = StreamController<void>.broadcast();
+    addTearDown(changes.close);
+    var blocked = true;
+    var trendingRequests = 0;
+    await pumpApp(
+      tester,
+      keys: allKeys,
+      networkChanges: changes.stream,
+      http: (request) {
+        if (request.uri.path == '/3/trending/all/week') trendingRequests++;
+        return blocked ? null : apiFixtures(request);
+      },
+    );
+    expect(find.textContaining('No connection.'), findsOneWidget);
+    expect(trendingRequests, 1);
+    blocked = false;
+    changes.add(null);
+    changes.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.textContaining('No connection.'), findsNothing);
+    expect(find.text('Trending this week'), findsOneWidget);
+    expect(trendingRequests, 2);
+
+    changes.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(trendingRequests, 2);
+
+    blocked = true;
+    await tester.enterText(find.byType(TextField), 'Matrix');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FramebookApp)),
+    );
+    expect(container.read(searchProvider).failure, SourceFailure.offline);
+    blocked = false;
+    changes.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    final search = container.read(searchProvider);
+    expect(search.query, 'Matrix');
+    expect(search.failure, isNull);
+    expect(search.results, isNotEmpty);
+  });
+
+  cardTest('a failed upper shelf keeps the next shelf in place on Retry', (
+    tester,
+  ) async {
+    var blocked = true;
+    await pumpApp(
+      tester,
+      keys: allKeys,
+      http: (request) => blocked && request.uri.path == '/3/trending/all/week'
+          ? null
+          : apiFixtures(request),
+    );
+    final cinemas = find.text('In cinemas now');
+    final position = tester.getTopLeft(cinemas);
+    blocked = false;
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+    expect(find.text('Try again'), findsNothing);
+    expect(tester.getTopLeft(cinemas), position);
+  });
 
   cardTest('movie facts and related titles preserve navigation back to the film', (
     tester,
@@ -1687,6 +1771,12 @@ void main() {
       keys: tmdbOnly,
       seed: (library) => matrixRated(library, 18),
     );
+    await tester.scrollUntilVisible(
+      find.text('For you'),
+      240,
+      scrollable: titleShelfScroll(),
+    );
+    await settle(tester);
     expect(find.text('For you'), findsOneWidget);
     final recommendations = ProviderScope.containerOf(
       tester.element(find.byType(FramebookApp)),
@@ -1697,17 +1787,6 @@ void main() {
       isTrue,
     );
     expect(find.text(recommendations.first.title.title), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Best of all time'),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(find.text('Best of all time'), findsOneWidget);
   });
 
   cardTest('filmography filters roles at large text scale', (tester) async {
@@ -1906,12 +1985,15 @@ void main() {
   cardTest('offline, a rated title opens from its saved snapshot', (
     tester,
   ) async {
+    final changes = StreamController<void>.broadcast();
+    addTearDown(changes.close);
+    var blocked = true;
     await pumpApp(
       tester,
       keys: tmdbOnly,
       seed: (library) => matrixRated(library, 18),
-      // TMDB's film cards are out of reach.
-      http: (request) => request.uri.path.startsWith('/3/movie/')
+      networkChanges: changes.stream,
+      http: (request) => blocked && request.uri.path.startsWith('/3/movie/')
           ? null
           : apiFixtures(request),
     );
@@ -1930,6 +2012,18 @@ void main() {
     await settle(tester);
     expect(find.textContaining('saved card'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
+
+    go(tester, '/search/movie/603');
+    await settle(tester);
+    expect(find.textContaining('saved card'), findsOneWidget);
+    blocked = false;
+    changes.add(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.textContaining('saved card'), findsNothing);
+    expect(find.text('The Matrix'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
   });
   cardTest(
     'history appears on empty Discover but stays hidden while searching',
@@ -2327,8 +2421,28 @@ void main() {
       final before = await tester.runAsync(
         () => SyncStore(container.read(databaseProvider)).read(),
       );
-      await tester.tap(find.byTooltip('Recommendation actions').first);
-      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('For you'),
+        240,
+        scrollable: titleShelfScroll(),
+      );
+      final firstSuggestionAction = find
+          .descendant(
+            of: find.byKey(const ValueKey('for-you')),
+            matching: find.byTooltip('Recommendation actions'),
+          )
+          .first;
+      Future<void> openActions() async {
+        await Scrollable.ensureVisible(
+          tester.element(firstSuggestionAction),
+          alignment: 0.5,
+        );
+        await settle(tester);
+        await tester.tap(firstSuggestionAction);
+        await settle(tester);
+      }
+
+      await openActions();
       await tester.tap(find.text('Not interested'));
       await settle(tester);
       expect(
@@ -2349,11 +2463,13 @@ void main() {
       await tester.tap(find.text('Undo'));
       await settle(tester);
       expect(container.read(hiddenRecommendationsProvider), isEmpty);
-      await tester.tap(find.byTooltip('Recommendation actions').first);
-      await tester.pumpAndSettle();
+      await openActions();
       await tester.tap(find.text('Not interested'));
       await settle(tester);
-      await tester.tap(find.byTooltip('Hidden recommendations'));
+      final hidden = find.byTooltip('Hidden recommendations');
+      await tester.ensureVisible(hidden);
+      await settle(tester);
+      await tester.tap(hidden);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Show again'));
       await settle(tester);

@@ -5,6 +5,7 @@ import '../../app/preferences.dart';
 import '../../data/sources/providers.dart';
 import '../../data/sources/tmdb/tmdb_models.dart';
 import '../../data/work_key.dart';
+import '../../shared/catalog_image.dart';
 import '../../shared/poster.dart';
 
 /// Decode enough pixels for fourfold zoom, with a 64 MiB RGBA upper bound.
@@ -46,12 +47,12 @@ List<String> orderedCovers(
 
 final coverVariantsProvider = FutureProvider.autoDispose
     .family<List<TmdbImage>, WorkKey>(
-      (ref, key) => ref.watch(tmdbProvider).images(key),
+      (ref, key) => loadCatalog(ref, (api) => api.images(key)),
     );
 
 final personImagesProvider = FutureProvider.autoDispose
     .family<List<TmdbImage>, int>(
-      (ref, id) => ref.watch(tmdbProvider).personImages(id),
+      (ref, id) => loadCatalog(ref, (api) => api.personImages(id)),
     );
 
 /// A full-screen image must have its final geometry from the first frame.
@@ -190,24 +191,22 @@ class _CoverPageState extends ConsumerState<_CoverPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          Image(
+          CatalogImage(
             image: provider(
               config.url(path, widget.previewSize),
               '${widget.previewSize.name}$path',
             ),
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            placeholder: const SizedBox.shrink(),
           ),
-          Image(
+          CatalogImage(
             image: boundedCoverImage(
               provider(config.url(path, large), '${large.name}$path'),
               viewport,
               pixelRatio,
             ),
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            frameBuilder: (_, child, frame, synchronous) =>
-                frame == null && !synchronous ? const SizedBox.shrink() : child,
+            placeholder: const SizedBox.shrink(),
           ),
         ],
       );

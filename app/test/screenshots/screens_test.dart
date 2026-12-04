@@ -420,16 +420,24 @@ void main() {
           ]);
         },
       );
+      final feed = find
+          .descendant(
+            of: find.byKey(const PageStorageKey('title-shelves')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Для тебя'),
+        250,
+        scrollable: feed,
+      );
+      await Scrollable.ensureVisible(tester.element(find.text('Для тебя')));
+      await settle(tester);
       await shoot(tester, 'recommendations-$theme');
       await tester.scrollUntilVisible(
         find.text('Работы избранных людей'),
         250,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).first,
-              matching: find.byType(Scrollable),
-            )
-            .first,
+        scrollable: feed,
       );
       await shoot(tester, 'recommendations-people-$theme');
       await tester.pumpWidget(const SizedBox());
