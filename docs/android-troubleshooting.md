@@ -1,8 +1,18 @@
 # Android troubleshooting
 
-Recovery procedures and Samsung surface-resume diagnostics. General
-device acceptance checks belong to [testing](testing.md#checks-that-still-need-a-device);
-build/signing procedures belong to [operations](operations.md).
+This guide covers catalog and data recovery, plus Samsung surface-resume
+diagnostics. General device acceptance checks belong to
+[testing](testing.md#checks-that-still-need-a-device).
+Build and signing procedures belong to [operations](operations.md).
+
+## Catalog connection recovery
+
+If Discover, search or a title card fails to load, restore the phone's
+connection to TMDB. If you use a VPN for catalog access, connect it and return
+to the open Framebook screen. Framebook can retry the failed load and its
+images automatically. If the error remains, tap **Retry** where it appears.
+For a rejected TMDB key, check the key in **Settings → Sources**.
+[Offline behavior](features.md#images-offline-use-and-keyboard)
 
 ## Data recovery
 

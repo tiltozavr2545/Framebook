@@ -6,6 +6,7 @@ import '../data/sync/secrets_controller.dart';
 import '../data/update_checker.dart';
 import 'preferences.dart';
 import 'keyboard_restore.dart';
+import 'network_recovery.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -14,6 +15,7 @@ class FramebookApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(networkRecoveryObserverProvider, (_, _) {});
     ref.listen(secretsControllerProvider, (_, _) {});
     ref.listen(updateControllerProvider, (_, _) {});
     return MaterialApp.router(

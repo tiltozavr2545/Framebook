@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/network_recovery.dart';
 import '../../data/api_source.dart';
 import '../../data/db/database.dart';
 import '../../data/db/database_provider.dart';
@@ -73,7 +74,26 @@ class TitleRatings extends Notifier<RatingsView> {
           },
         );
     ref.onDispose(rows.cancel);
-    unawaited(_refresh(service, () => active));
+    var refreshing = true;
+    bool offline() => state.failures.containsValue(SourceFailure.offline);
+
+    Future<void> refresh() async {
+      refreshing = true;
+      var attempt = ref.read(networkRecoveryProvider);
+      do {
+        await _refresh(service, () => active);
+        if (!active || !ref.mounted || !offline()) break;
+        final current = ref.read(networkRecoveryProvider);
+        if (current == attempt) break;
+        attempt = current;
+      } while (true);
+      refreshing = false;
+    }
+
+    ref.listen(networkRecoveryProvider, (_, _) {
+      if (!refreshing && offline()) unawaited(refresh());
+    });
+    unawaited(refresh());
     return const RatingsView();
   }
 

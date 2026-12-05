@@ -59,12 +59,14 @@ answers and loads more pages while scrolling. Films mode includes series.
 People results show portraits, names and known-for titles. Back from a card
 or profile preserves the search.
 
-Empty title search offers personal recommendation rows followed by trending,
-cinema and all-time-best shelves. Retrieval, ranking, explanations and
+Empty title search places trending, cinema and all-time-best shelves first
+so personal recommendations can arrive below them without moving those rows.
+Loading placeholders reserve the catalog row height, and a partial catalog
+failure offers Retry in the affected row. A full catalog failure without
+useful content shows a single Retry control. Retrieval, ranking, explanations and
 Not interested/Undo are specified in [recommendations](recommendations.md).
 Empty People search shows favourites, frequent contributors, role-based rows
-and popular people. Empty or failed optional shelves are omitted; a full
-failure without useful local rows offers Retry.
+and popular people. A failed popular-people load offers Retry below local rows.
 
 The recent-title dropdown opens only from the focused, empty title field.
 It contains the latest 20 films/series opened from search results, with
@@ -234,11 +236,16 @@ without scaling. Decode memory limits belong to the
 [architecture](client-architecture.md#images).
 
 Without a network, saved lists, edits, sorting and local statistics remain
-usable. Search needs a cached response or a connection. If a catalog card
-cannot load but a library snapshot exists, a saved card shows its title,
-poster, score, note and known source scores, with an offline explanation and
-Retry. It opens only its cached cover. Without a response or snapshot, the
-screen shows an error. Uncached genre names and people credits remain missing.
+usable. Search needs a cached response or a connection. Connecting a VPN
+that restores access to TMDB, or returning to Framebook after the connection
+recovers, can retry failed catalog loads and images on the current screen.
+If the error remains, use [connection recovery](android-troubleshooting.md#catalog-connection-recovery).
+
+If a catalog card cannot load but a library snapshot exists, a saved card
+shows its title, poster, score, note and known source scores, with an offline
+explanation and Retry. It opens only its cached cover. Without a response or
+snapshot, the screen shows an error. Uncached genre names and people credits
+remain missing.
 
 After backgrounding, the keyboard reopens only for the still-mounted editor
 that owned visible keyboard focus before the pause. An explicitly dismissed

@@ -235,8 +235,10 @@ Failure policy in `app/lib/data/ratings_service.dart`:
   therefore always considered stale. A provider quota failure pauses until
   the next UTC budget day instead, so a failure just before midnight does
   not suppress the new day's first retry for an additional hour.
-- Offline is not the source's answer: nothing is written and nothing is
-  remembered, so the next card open retries.
+- An offline rating failure writes neither an error row nor a retry pause.
+  An open card can retry on [network recovery](client-architecture.md#network-recovery),
+  and reopening the card can also retry. Both attempts use the normal
+  source budget.
 - The HTTP cache (TMDB only) serves a stale entry when the network is down
   or TMDB returns a transient/service error, including an unreadable HTTP 200
   body. Explicit HTTP 401/404 responses remain rejected-key/not-found errors. A

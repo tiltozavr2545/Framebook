@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/network_recovery.dart';
 import '../../app/preferences.dart';
 import '../api_keys.dart';
 import '../api_source.dart';
@@ -31,6 +32,31 @@ final tmdbProvider = Provider<TmdbApi>((ref) {
     parseJson: ref.watch(catalogJsonParserProvider),
   );
 });
+
+/// Retry a catalog load after the route to the service may have changed.
+/// A successful load keeps its data and the usual cache lifetime.
+Future<T> loadCatalog<T>(Ref ref, Future<T> Function(TmdbApi) load) async {
+  final api = ref.watch(tmdbProvider);
+  var attempt = ref.read(networkRecoveryProvider);
+  var waitingForNetwork = false;
+  ref.listen(networkRecoveryProvider, (_, _) {
+    if (waitingForNetwork) ref.invalidateSelf();
+  });
+  while (true) {
+    try {
+      return await load(api);
+    } on SourceException catch (error) {
+      if (!ref.mounted || !error.failure.canRecoverOnNetworkChange) rethrow;
+      final current = ref.read(networkRecoveryProvider);
+      if (attempt == current) {
+        waitingForNetwork = true;
+        rethrow;
+      }
+      // The old request can report its failure after Android changed routes.
+      attempt = current;
+    }
+  }
+}
 
 /// `null` without a key: there is no Kinopoisk rating then.
 final poiskkinoProvider = Provider<PoiskKinoApi?>((ref) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/network_recovery.dart';
 import '../../data/source_failure.dart';
 import '../../data/sources/providers.dart';
 import '../../data/sources/tmdb/tmdb_models.dart';
@@ -63,6 +64,9 @@ class SearchNotifier extends Notifier<SearchState> {
   @override
   SearchState build() {
     ref.onDispose(() => _debounce?.cancel());
+    ref.listen(networkRecoveryProvider, (_, _) {
+      if (state.failure?.canRecoverOnNetworkChange ?? false) retry();
+    });
     ref.listen(tmdbProvider, (previous, next) {
       if (identical(previous, next)) return;
       _generation++;
@@ -109,13 +113,14 @@ class SearchNotifier extends Notifier<SearchState> {
 
   /// Retries what failed to load: the first page or the next one.
   void retry() {
-    if (state.query.isEmpty) return;
+    if (state.query.isEmpty || state.loading) return;
     _load(state.query, state.page + 1);
   }
 
   Future<void> _load(String query, int page) async {
     final generation = ++_generation;
     final tmdb = ref.read(tmdbProvider);
+    final network = ref.read(networkRecoveryProvider);
     state = page == 1
         ? SearchState(query: query, kind: state.kind, loading: true)
         : state.copyWith(loading: true, failure: () => null);
@@ -150,6 +155,10 @@ class SearchNotifier extends Notifier<SearchState> {
       );
     } on SourceException catch (e) {
       if (!ref.mounted || generation != _generation) return;
+      if (e.failure.canRecoverOnNetworkChange &&
+          network != ref.read(networkRecoveryProvider)) {
+        return _load(query, page);
+      }
       state = state.copyWith(loading: false, failure: () => e.failure);
     }
   }

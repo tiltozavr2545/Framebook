@@ -32,27 +32,31 @@ Future<Widget> initializeApp() async {
   final db = AppDatabase.open();
   try {
     // device_id is created on first launch and never changes (docs/sync.md).
-    final deviceId = await db.deviceId();
-    await SyncStore(
-      db,
-    ).preparePartIdentities(DateTime.now().toUtc().millisecondsSinceEpoch);
-    final prefs = await SharedPreferences.getInstance();
+    final device = db.deviceId().then((id) async {
+      await SyncStore(
+        db,
+      ).preparePartIdentities(DateTime.now().toUtc().millisecondsSinceEpoch);
+      return id;
+    });
     final keyStore = ApiKeyStore(SecureKeyStorage());
-    final keys = await keyStore.load();
-    final package = await PackageInfo.fromPlatform();
+    final (deviceId, prefs, keys, package, cacheDirectory) = await (
+      device,
+      SharedPreferences.getInstance(),
+      keyStore.load(),
+      PackageInfo.fromPlatform(),
+      getApplicationCacheDirectory(),
+    ).wait;
     final cache = FileResponseCache(
-      Directory(p.join((await getApplicationCacheDirectory()).path, 'http')),
+      Directory(p.join(cacheDirectory.path, 'http')),
     );
 
-    // Cleanup can wait until after the first frame.
-    // Evictable cleanup must not turn a successful startup into an uncaught error.
-    unawaited(db.pruneBudget(DateTime.now()).catchError((Object _) {}));
-    unawaited(cache.prune(TmdbTtl.longest).catchError((Object _) {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(db.pruneBudget(DateTime.now()).catchError((Object _) {}));
+      unawaited(cache.prune(TmdbTtl.longest).catchError((Object _) {}));
+    });
 
     return ProviderScope(
-      // No automatic retry: a card error is offline or a TMDB refusal, and
-      // retrying those on a timer is pointless. The error screen has a retry
-      // button.
+      // Catalog loads retry on network changes or user action.
       retry: (_, _) => null,
       overrides: [
         databaseProvider.overrideWithValue(db),

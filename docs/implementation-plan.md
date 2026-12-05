@@ -7,25 +7,11 @@ verification evidence in the [review reports](reviews/README.md).
 
 ## Current work
 
-0.9.6+26 restores the original statistics presentation while keeping the
-current kind switcher and prepared data pipeline, plus high-rated posters and
-decades and all rated genres below the chart. Final `make verify` passes (821 tests passed, 22 skipped), and the signed
-build is installed over the existing app on the connected Android phone.
-
-Implementation and automated verification of the requested repairs in
-0.9.5+25 are complete. Release assets and publication status belong to
-[GitHub Releases](https://github.com/tiltozavr2545/Framebook/releases/tag/v0.9.5).
-User-facing changes belong to the
-[changelog](../CHANGELOG.md#095--stable-rating-dates-and-simpler-release-details-build-25);
-confirmed findings, measurements and final verification belong to the
-[0.9.5 review](reviews/0.9.5/README.md).
-
-The user closed further code review on 2026-11-08. Documentation consolidation
-is complete. Current behavior is maintained in the topic
-references linked from the [documentation index](README.md), rather than
-repeated here. Earlier milestone evidence, including the statistics redesign,
-is retained in [delivery validation](reviews/delivery-validation.md).
-Physical-device and independent-review acceptance below remains open.
+Implementation, automated checks and a debug APK build are complete for
+0.9.7+27. The [changelog](../CHANGELOG.md#097--startup-and-network-recovery-build-27)
+describes the changes, and the [0.9.7 report](reviews/0.9.7/README.md) records
+the results. Earlier verification is indexed by version in the
+[review reports](reviews/README.md).
 
 ## MVP stages
 
@@ -51,6 +37,8 @@ only in the changelog; review findings and measurements are indexed separately.
 - [x] Complete the initial correctness review and documented repair passes.
 - [x] Implement the selected 0.8.4 optimization work and subsequent
   responsiveness repairs; retain their host measurements in review reports.
+- [ ] Run the [catalog recovery check](testing.md#catalog-recovery-on-android)
+  on a physical Android phone with a VPN connecting after launch.
 - [ ] Measure cold/warm startup, input latency, frame times, image memory and
   energy use on physical hardware. Host microbenchmarks do not establish
   device performance.
@@ -59,7 +47,7 @@ only in the changelog; review findings and measurements are indexed separately.
 - [ ] Complete the remaining platform acceptance checks listed in
   [testing](testing.md#checks-that-still-need-a-device).
 - [ ] Complete a fresh independent review of the resulting code without
-  relying on earlier findings as its scope.
+  relying on earlier findings as its scope. This follow-up remains deferred.
 
 Run the applicable automated checks before handing over each change. Passing
 them does not mark pending physical-device or independent-review work complete.

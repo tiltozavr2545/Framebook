@@ -10,27 +10,28 @@ import '../../data/work_key.dart';
 // keep the parent screen alive, so there is no second request.
 
 final movieProvider = FutureProvider.autoDispose.family<MovieDetails, int>(
-  (ref, id) => ref.watch(tmdbProvider).movie(id),
+  (ref, id) => loadCatalog(ref, (api) => api.movie(id)),
 );
 
 final tvProvider = FutureProvider.autoDispose.family<TvDetails, int>(
-  (ref, id) => ref.watch(tmdbProvider).tv(id),
+  (ref, id) => loadCatalog(ref, (api) => api.tv(id)),
 );
 
 final similarTitlesProvider = FutureProvider.autoDispose
     .family<List<TitleSummary>, WorkKey>(
-      (ref, key) => ref.watch(tmdbProvider).similar(key),
+      (ref, key) => loadCatalog(ref, (api) => api.similar(key)),
     );
 
 final collectionTitlesProvider = FutureProvider.autoDispose
     .family<List<TitleSummary>, int>(
-      (ref, id) => ref.watch(tmdbProvider).collection(id),
+      (ref, id) => loadCatalog(ref, (api) => api.collection(id)),
     );
 
 /// The argument is the season's key.
 final seasonProvider = FutureProvider.autoDispose
     .family<SeasonDetails, WorkKey>(
-      (ref, key) => ref.watch(tmdbProvider).season(key.tmdbId, key.season!),
+      (ref, key) =>
+          loadCatalog(ref, (api) => api.season(key.tmdbId, key.season!)),
     );
 
 /// The episode's imdb id. If it fails to load, `null`: OMDb is then asked by
@@ -38,9 +39,10 @@ final seasonProvider = FutureProvider.autoDispose
 final episodeImdbIdProvider = FutureProvider.autoDispose
     .family<String?, WorkKey>((ref, key) async {
       try {
-        return await ref
-            .watch(tmdbProvider)
-            .episodeImdbId(key.tmdbId, key.season!, key.episode!);
+        return await loadCatalog(
+          ref,
+          (api) => api.episodeImdbId(key.tmdbId, key.season!, key.episode!),
+        );
       } on SourceException {
         return null;
       }
@@ -51,9 +53,10 @@ final episodeImdbIdProvider = FutureProvider.autoDispose
 final episodeCreditsProvider = FutureProvider.autoDispose
     .family<Credits, WorkKey>((ref, key) async {
       try {
-        return await ref
-            .watch(tmdbProvider)
-            .episodeCredits(key.tmdbId, key.season!, key.episode!);
+        return await loadCatalog(
+          ref,
+          (api) => api.episodeCredits(key.tmdbId, key.season!, key.episode!),
+        );
       } on SourceException {
         return const Credits();
       }

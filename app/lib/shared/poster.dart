@@ -7,11 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/sources/providers.dart';
 import '../data/sources/tmdb/tmdb_models.dart';
+import 'catalog_image.dart';
 
 /// Where TMDB images live. Until it loads (or if it never does) —
 /// [ImageConfig.fallback].
 final imageConfigProvider = FutureProvider<ImageConfig>(
-  (ref) => ref.watch(tmdbProvider).imageConfig(),
+  (ref) => loadCatalog(ref, (api) => api.imageConfig()),
 );
 
 /// Image cache, evicted by file count. A list poster is ~10 KB, a card poster
@@ -79,15 +80,13 @@ class Poster extends ConsumerWidget {
     if (path != null) {
       final config =
           ref.watch(imageConfigProvider).value ?? ImageConfig.fallback;
-      child = Image(
+      child = CatalogImage(
         image: ref.watch(posterImageProvider)(
           config.url(path, size),
           '${size.name}$path',
         ),
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => placeholder,
-        frameBuilder: (_, image, frame, synchronous) =>
-            frame == null && !synchronous ? placeholder : image,
+        placeholder: placeholder,
       );
     }
     return ClipRRect(

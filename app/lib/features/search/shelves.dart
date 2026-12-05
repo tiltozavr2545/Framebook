@@ -53,17 +53,21 @@ class Shelves extends ConsumerWidget {
               ],
             ),
     ];
-    final allFailed = values.every(
-      (v) => v.hasError && (v.value?.isEmpty ?? true),
+    final catalogUnavailable = values.every(
+      (v) => (v.value?.isEmpty ?? true) && (!v.isLoading || v.hasError),
     );
-    if (allFailed && feed.isEmpty && hidden.isEmpty) {
-      final error = values[0].error;
+    final firstError = values.where((v) => v.hasError).firstOrNull?.error;
+    if (catalogUnavailable &&
+        firstError != null &&
+        feed.isEmpty &&
+        hidden.isEmpty) {
       return ScrollStableContent(
         child: _Offline(
-          failure: error is SourceException ? error.failure : null,
+          failure: failureOf(firstError),
+          loading: values.any((v) => v.isLoading),
           onRetry: () {
-            for (final (_, p) in shelves) {
-              ref.invalidate(p);
+            for (final (i, (_, provider)) in shelves.indexed) {
+              if (values[i].hasError) ref.invalidate(provider);
             }
             ref.invalidate(recommendationPoolProvider);
           },
@@ -72,20 +76,24 @@ class Shelves extends ConsumerWidget {
     }
     return ScrollStableContent(
       child: ListView(
+        key: const PageStorageKey('title-shelves'),
         padding: EdgeInsets.only(
           bottom: 24 + MediaQuery.paddingOf(context).bottom,
         ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
+          for (final (i, (label, provider)) in shelves.indexed)
+            _Shelf(
+              key: ValueKey(label),
+              label: label,
+              value: values[i],
+              onRetry: () => ref.invalidate(provider),
+            ),
           _Shelf(
             key: const ValueKey('for-you'),
             withReasons: true,
             label: l10n.shelfForYou,
-            value:
-                feed.forYou.isEmpty &&
-                    (pool.isLoading || (pool.value?.running ?? false))
-                ? const AsyncLoading()
-                : AsyncData([for (final p in feed.forYou) p.title]),
+            value: AsyncData([for (final p in feed.forYou) p.title]),
             reasons: {for (final p in feed.forYou) p.title.key: p},
             action: hidden.isEmpty
                 ? null
@@ -117,8 +125,6 @@ class Shelves extends ConsumerWidget {
                 onPressed: () => ref.invalidate(recommendationPoolProvider),
               ),
             ),
-          for (final (i, (label, _)) in shelves.indexed)
-            _Shelf(key: ValueKey(label), label: label, value: values[i]),
         ],
       ),
     );
@@ -134,6 +140,7 @@ class _Shelf extends StatelessWidget {
     this.action,
     this.showEmpty = false,
     this.withReasons = false,
+    this.onRetry,
   });
 
   final String label;
@@ -142,15 +149,14 @@ class _Shelf extends StatelessWidget {
   final Widget? action;
   final bool showEmpty;
   final bool withReasons;
+  final VoidCallback? onRetry;
 
   static const _width = 112.0;
 
   @override
   Widget build(BuildContext context) {
     final titles = value.value;
-    // A shelf that failed or has nothing is left out, not shown empty.
-    if ((value.hasError && titles == null) ||
-        (titles != null && titles.isEmpty && !showEmpty)) {
+    if (titles != null && titles.isEmpty && !showEmpty) {
       return const SizedBox.shrink();
     }
     return RetainedSection(
@@ -179,19 +185,25 @@ class _Shelf extends StatelessWidget {
           else
             SizedBox(
               height: _shelfHeight(context, withReasons || reasons.isNotEmpty),
-              child: titles == null
-                  ? const _Skeleton(width: _width)
-                  : HorizontalShelf(
-                      key: PageStorageKey(label),
-                      itemKeys: [for (final title in titles) title.key],
-                      itemWidth: _width,
-                      itemBuilder: (context, index) => _ShelfItem(
-                        key: ValueKey(titles[index].key),
-                        title: titles[index],
-                        width: _width,
-                        reason: reasons[titles[index].key],
-                      ),
-                    ),
+              child: switch (titles) {
+                null when value.hasError && !value.isLoading => _Offline(
+                  failure: failureOf(value.error!),
+                  loading: false,
+                  onRetry: onRetry,
+                ),
+                null => const _Skeleton(width: _width),
+                _ => HorizontalShelf(
+                  key: PageStorageKey(label),
+                  itemKeys: [for (final title in titles) title.key],
+                  itemWidth: _width,
+                  itemBuilder: (context, index) => _ShelfItem(
+                    key: ValueKey(titles[index].key),
+                    title: titles[index],
+                    width: _width,
+                    reason: reasons[titles[index].key],
+                  ),
+                ),
+              },
             ),
         ],
       ),
@@ -443,10 +455,15 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Offline extends StatelessWidget {
-  const _Offline({required this.failure, required this.onRetry});
+  const _Offline({
+    required this.failure,
+    required this.loading,
+    required this.onRetry,
+  });
 
-  final SourceFailure? failure;
-  final VoidCallback onRetry;
+  final SourceFailure failure;
+  final bool loading;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -454,19 +471,22 @@ class _Offline extends StatelessWidget {
     final theme = Theme.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              failure == SourceFailure.offline || failure == null
+              failure == SourceFailure.offline
                   ? l10n.shelvesOffline
-                  : catalogFailureText(l10n, failure!),
+                  : catalogFailureText(l10n, failure),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: Text(l10n.retry)),
+            OutlinedButton(
+              onPressed: loading ? null : onRetry,
+              child: Text(l10n.retry),
+            ),
           ],
         ),
       ),

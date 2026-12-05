@@ -25,7 +25,7 @@ point; the repository [README](../README.md) introduces the app.
 | SDK, local setup, dependencies, generated code and coding pitfalls | [Development](development.md) |
 | Verification commands, regression conventions and device checks | [Testing](testing.md) |
 | OAuth setup, signing, symbols, CI and release publication | [Operations](operations.md) |
-| Android recovery and Samsung resume diagnostics | [Android troubleshooting](android-troubleshooting.md) |
+| Android catalog and data recovery, Samsung resume diagnostics | [Android troubleshooting](android-troubleshooting.md) |
 | Current work and remaining delivery checks | [Implementation plan](implementation-plan.md) |
 | Unscheduled ideas and unresolved product choices | [Future development](future-development.md) |
 | Version history and explicitly unreleased changes | [Changelog](../CHANGELOG.md) |

@@ -18,7 +18,7 @@ import '../../shared/scroll_stable_content.dart';
 import '../person/person_screen.dart';
 
 final popularPeopleProvider = FutureProvider.autoDispose<List<PersonSummary>>(
-  (ref) => ref.watch(tmdbProvider).popularPeople(),
+  (ref) => loadCatalog(ref, (api) => api.popularPeople()),
 );
 
 class PeopleShelves extends ConsumerStatefulWidget {
