@@ -6,6 +6,7 @@ import '../../app/preferences.dart';
 import '../../app/router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/preference_action.dart';
+import '../search/search_history.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -123,6 +124,26 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
+          SwitchListTile(
+            secondary: const Icon(Icons.history),
+            title: Text(l10n.settingsSaveSearchHistory),
+            subtitle: Text(l10n.settingsSaveSearchHistoryDescription),
+            value: ref.watch(searchHistoryEnabledProvider),
+            onChanged: (enabled) => savePreference(
+              context,
+              () =>
+                  ref.read(searchHistoryEnabledProvider.notifier).set(enabled),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_sweep_outlined),
+            title: Text(l10n.searchHistoryClear),
+            onTap: () => _clearSearchHistory(
+              context,
+              ref.read(searchHistoryProvider.notifier),
+            ),
+          ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: Text(l10n.aboutTitle),
@@ -132,6 +153,33 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _clearSearchHistory(
+    BuildContext context,
+    SearchHistoryNotifier history,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.searchHistoryClear),
+        content: Text(l10n.searchHistoryClearConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.searchClear),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await savePreference(context, history.clear);
+    }
   }
 }
 

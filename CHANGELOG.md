@@ -610,3 +610,7 @@ Versions are listed from oldest to newest; append new entries at the end.
 - Start the main screen sooner by loading independent local settings and
   preparing the database concurrently. Keep the top Discover shelves in
   place as their contents and personal recommendations load.
+
+## 0.9.8 — Search history controls (build 28)
+
+- Turn off search history or clear recently opened films and series in Settings.

@@ -381,14 +381,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MovieScreen), findsOneWidget);
     expect(find.text('Recent Matrix'), findsNothing);
-    container.read(routerProvider).go(Routes.search);
-    await tester.pumpAndSettle();
+  });
+
+  cardTest('settings pause and clear recent-title history', (tester) async {
+    await pumpApp(tester, keys: allKeys);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FramebookApp)),
+    );
+    final router = container.read(routerProvider);
+    await container
+        .read(searchHistoryProvider.notifier)
+        .remember(
+          const SearchHistoryEntry(
+            key: WorkKey.tv(1399),
+            title: 'Recent series',
+          ),
+        );
+
+    final toggle = find.widgetWithText(SwitchListTile, 'Save search history');
+    final clear = find.widgetWithText(ListTile, 'Clear search history');
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await settle(tester);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    router.pop();
+    await settle(tester);
+
     await tester.tap(find.byType(TextField));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear history'));
-    await tester.pumpAndSettle();
-    expect(container.read(searchHistoryProvider), isEmpty);
+    await settle(tester);
     expect(find.text('Recently opened'), findsNothing);
+    expect(find.text('Recent series'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Матрица');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    await tester.tap(find.widgetWithText(InkWell, 'Матрица'));
+    await settle(tester);
+    expect(find.byType(MovieScreen), findsOneWidget);
+    expect(container.read(searchHistoryProvider).single.title, 'Recent series');
+
+    router.go(Routes.search);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+    await tester.tap(clear);
+    await settle(tester);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(container.read(searchHistoryProvider), hasLength(1));
+    await tester.tap(clear);
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
+    await settle(tester);
+    expect(container.read(searchHistoryProvider), isEmpty);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
   });
 
   cardTest('without a TMDB key the app opens on onboarding', (tester) async {

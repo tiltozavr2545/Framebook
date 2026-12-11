@@ -11,6 +11,7 @@ import '../../data/work_key.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/failure_view.dart';
 import '../../shared/poster.dart';
+import '../../shared/preference_action.dart';
 import '../../shared/favorite_person_button.dart';
 import '../title/title_layout.dart';
 import '../title/title_routes.dart';
@@ -86,7 +87,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     final search = ref.read(searchProvider);
     if (_controller.text.trim().isEmpty &&
         search.query.isEmpty &&
-        search.kind == SearchKind.titles) {
+        search.kind == SearchKind.titles &&
+        ref.read(searchHistoryEnabledProvider)) {
       _historyOverlay.show();
     } else {
       _historyOverlay.hide();
@@ -521,12 +523,13 @@ class _SearchHistory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final search = ref.watch(searchProvider);
-    final entries = ref.watch(searchHistoryProvider);
-    if (entries.isEmpty ||
+    if (!ref.watch(searchHistoryEnabledProvider) ||
         search.kind != SearchKind.titles ||
         search.query.isNotEmpty) {
       return const SizedBox.shrink();
     }
+    final entries = ref.watch(searchHistoryProvider);
+    if (entries.isEmpty) return const SizedBox.shrink();
     final notifier = ref.read(searchHistoryProvider.notifier);
     final l10n = AppLocalizations.of(context);
     return Material(
@@ -537,20 +540,13 @@ class _SearchHistory extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.searchHistory,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                TextButton(
-                  onPressed: notifier.clear,
-                  child: Text(l10n.searchHistoryClear),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                l10n.searchHistory,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
           ),
           ConstrainedBox(
@@ -590,7 +586,10 @@ class _SearchHistory extends ConsumerWidget {
                 trailing: IconButton(
                   icon: const Icon(Icons.close),
                   tooltip: l10n.searchHistoryRemove,
-                  onPressed: () => notifier.remove(entries[index].key),
+                  onPressed: () => savePreference(
+                    context,
+                    () => notifier.remove(entries[index].key),
+                  ),
                 ),
               ),
             ),

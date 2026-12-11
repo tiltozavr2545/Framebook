@@ -278,9 +278,9 @@ files. Details are in [sync.md](sync.md).
 
 ## Outside the database
 
-- **Recent-title history** — a bounded mini-snapshot list in
-  SharedPreferences. Device-local, excluded from rating exports/Drive sync;
-  malformed stored entries are skipped. UI rules are in
+- **Recent-title history** — a bounded mini-snapshot list and its recording
+  switch in SharedPreferences. Both are device-local and excluded from rating
+  exports and Drive sync. Malformed stored entries are skipped. UI rules are in
   [product behavior](features.md#discover-and-search).
 - **API keys** — `flutter_secure_storage`, never in SQLite or the rating
   sync file. Optional password-encrypted key sync uses a separate Drive file

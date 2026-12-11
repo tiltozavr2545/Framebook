@@ -266,6 +266,18 @@ abstract class AppLocalizations {
   /// **'Navigation bar'**
   String get settingsNavigationStyle;
 
+  /// No description provided for @settingsSaveSearchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Save search history'**
+  String get settingsSaveSearchHistory;
+
+  /// No description provided for @settingsSaveSearchHistoryDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a list of recently opened films and series on this device.'**
+  String get settingsSaveSearchHistoryDescription;
+
   /// No description provided for @navigationFloating.
   ///
   /// In en, this message translates to:
@@ -593,8 +605,14 @@ abstract class AppLocalizations {
   /// No description provided for @searchHistoryClear.
   ///
   /// In en, this message translates to:
-  /// **'Clear history'**
+  /// **'Clear search history'**
   String get searchHistoryClear;
+
+  /// No description provided for @searchHistoryClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all recently opened films and series from this device?'**
+  String get searchHistoryClearConfirm;
 
   /// No description provided for @searchHistoryRemove.
   ///

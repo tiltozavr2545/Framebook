@@ -17,6 +17,8 @@ class _InterruptedHistoryPreferences implements SharedPreferences {
   bool failing = true;
   bool throwing = false;
   @override
+  bool? getBool(String key) => null;
+  @override
   List<String>? getStringList(String key) => values;
   @override
   Future<bool> setStringList(String key, List<String> value) async {
@@ -45,7 +47,7 @@ void main() {
         final first = history.remember(
           const SearchHistoryEntry(key: WorkKey.movie(1), title: 'First'),
         );
-        final second = history.clear();
+        final second = expectLater(history.clear(), throwsStateError);
         await pumpEventQueue();
         expect(prefs.writes, hasLength(1));
         prefs.first.complete(false);
@@ -69,6 +71,49 @@ void main() {
       },
     );
   }
+
+  test(
+    'disabling history persists and clearing works while disabled',
+    () async {
+      final oldEntry = jsonEncode({'key': 'tmdb:movie:9', 'title': 'Saved'});
+      SharedPreferences.setMockInitialValues({
+        SearchHistoryNotifier.storageKey: [oldEntry],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      ProviderContainer create() => ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+
+      final container = create();
+      addTearDown(container.dispose);
+      expect(container.read(searchHistoryEnabledProvider), isTrue);
+      await container.read(searchHistoryEnabledProvider.notifier).set(false);
+      await prefs.reload();
+
+      final restarted = create();
+      addTearDown(restarted.dispose);
+      expect(restarted.read(searchHistoryEnabledProvider), isFalse);
+      final history = restarted.read(searchHistoryProvider.notifier);
+      const newEntry = SearchHistoryEntry(key: WorkKey.movie(1), title: 'New');
+      await history.remember(newEntry);
+      expect(restarted.read(searchHistoryProvider).single.title, 'Saved');
+      expect(prefs.getStringList(SearchHistoryNotifier.storageKey), [oldEntry]);
+
+      await history.clear();
+      await prefs.reload();
+      expect(restarted.read(searchHistoryProvider), isEmpty);
+      expect(prefs.getStringList(SearchHistoryNotifier.storageKey), isEmpty);
+      expect(restarted.read(searchHistoryEnabledProvider), isFalse);
+
+      await restarted.read(searchHistoryEnabledProvider.notifier).set(true);
+      await history.remember(newEntry);
+      await prefs.reload();
+      final enabledAgain = create();
+      addTearDown(enabledAgain.dispose);
+      expect(enabledAgain.read(searchHistoryEnabledProvider), isTrue);
+      expect(enabledAgain.read(searchHistoryProvider).single.title, 'New');
+    },
+  );
 
   test(
     'recent titles deduplicate by typed id, stay bounded and persist',
