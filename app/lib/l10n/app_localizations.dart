@@ -275,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSaveSearchHistoryDescription.
   ///
   /// In en, this message translates to:
-  /// **'Keep a list of recently opened films and series on this device.'**
+  /// **'Keep recently opened titles and search results on this device.'**
   String get settingsSaveSearchHistoryDescription;
 
   /// No description provided for @navigationFloating.
@@ -611,7 +611,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchHistoryClearConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Remove all recently opened films and series from this device?'**
+  /// **'Remove recently opened titles and cached search results from this device?'**
   String get searchHistoryClearConfirm;
 
   /// No description provided for @searchHistoryRemove.

@@ -595,12 +595,11 @@ void main() {
 
     test('repair refuses newer formats before changing local data', () async {
       await a.library.rate(_film(1), scoreHalf: 16, note: null);
-      final backup = await a.store.read();
       await a.library.rate(_film(2), scoreHalf: 12, note: null);
       final before = await a.state();
       remote.put(SyncFile.name, _gzipJson({'format_version': 99}));
       await expectLater(
-        a.engine.restoreAndRepair(backup),
+        a.engine.removeBrokenStateFiles(),
         throwsA(
           isA<SyncException>().having(
             (e) => e.failure,

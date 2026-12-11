@@ -14,6 +14,7 @@ plugins {
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasKeystoreProperties = keystorePropertiesFile.exists()
+val allowDebugSigning = providers.gradleProperty("allowDebugSigning").orNull == "true"
 if (hasKeystoreProperties) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
@@ -57,34 +58,30 @@ android {
 
     buildTypes {
         release {
-            // Without key.properties a release build would silently be signed
-            // with the debug key — an APK that cannot be updated by a real
-            // release later. Fail instead (lesson from Amicus); compile checks
-            // opt in explicitly with -PallowDebugSigning=true, which
-            // `make build-apk-check` and CI pass.
-            signingConfig = if (hasKeystoreProperties) {
-                signingConfigs.getByName("release")
-            } else {
-                if (project.findProperty("allowDebugSigning") != "true") {
-                    throw GradleException(
-                        "\n" +
-                            "**********************************************************************\n" +
-                            "android/key.properties not found, so this RELEASE build would be\n" +
-                            "signed with the DEBUG key. Friends could not update it with a real\n" +
-                            "release later without uninstalling (and losing unsynced data).\n" +
-                            "\n" +
-                            "To compile-check on purpose, opt in:\n" +
-                            "  flutter build apk --release -PallowDebugSigning=true\n" +
-                            "  (or just `make build-apk-check`, which passes it)\n" +
-                            "\n" +
-                            "To produce a real release, create android/key.properties from\n" +
-                            "android/key.properties.example (see docs/operations.md).\n" +
-                            "**********************************************************************\n"
-                    )
-                }
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasKeystoreProperties -> signingConfigs.getByName("release")
+                allowDebugSigning -> signingConfigs.getByName("debug")
+                else -> null
             }
         }
+    }
+}
+
+// Android configures all build types for a debug invocation too. Only the
+// release task graph should require release signing.
+if (!hasKeystoreProperties && !allowDebugSigning) {
+    val requireReleaseSigning = tasks.register("requireReleaseSigning") {
+        doLast {
+            throw GradleException(
+                """
+                Release signing requires android/key.properties. See docs/operations.md.
+                For an intentional debug-signed compile check, use make build-apk-check.
+                """.trimIndent()
+            )
+        }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        dependsOn(requireReleaseSigning)
     }
 }
 

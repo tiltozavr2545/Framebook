@@ -93,9 +93,11 @@ final class TmdbClient implements TmdbApi {
     required this.language,
     DateTime Function()? clock,
     Future<Json?> Function(String)? parseJson,
+    SearchResponseCache? searchCache,
   }) : _parseJson = parseJson ?? tryJsonAsync,
        _auth = auth(key),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _searchCache = searchCache ?? SearchResponseCache(_cache);
 
   static const _base = 'https://api.themoviedb.org/3';
   static final _detailPath = RegExp(r'^/(movie|tv|person)/([0-9]+)$');
@@ -125,9 +127,10 @@ final class TmdbClient implements TmdbApi {
   }
 
   final Future<Json?> Function(String) _parseJson;
-  final _inFlight = <String, Future<Json>>{};
+  final _inFlight = <(String, int?), Future<Json>>{};
   final Dio _dio;
   final ResponseCache _cache;
+  final SearchResponseCache _searchCache;
   final ({Map<String, String> headers, Map<String, String> query}) _auth;
   final DateTime Function() _clock;
 
@@ -450,37 +453,40 @@ final class TmdbClient implements TmdbApi {
     Duration ttl, {
     bool localized = true,
   }) async {
-    final key = cacheKey(path, {
-      ...params,
-      if (localized) 'language': language,
-    });
-    final existing = _inFlight[key];
+    final query = {...params, if (localized) 'language': language};
+    final key = cacheKey(path, query);
+    final generation = isSearchResponseKey(key)
+        ? _searchCache.generation
+        : null;
+    final request = (key, generation);
+    final existing = _inFlight[request];
     if (existing != null) return existing;
-    final pending = _load(path, params, ttl, localized: localized);
-    _inFlight[key] = pending;
+    final pending = _load(path, query, ttl, key, generation);
+    _inFlight[request] = pending;
     try {
       return await pending;
     } finally {
-      final removed = _inFlight.remove(key);
+      final removed = _inFlight.remove(request);
       assert(identical(removed, pending));
     }
   }
 
   Future<Json> _load(
     String path,
-    Map<String, String> params,
-    Duration ttl, {
-    bool localized = true,
-  }) async {
-    final query = {...params, if (localized) 'language': language};
-    final key = cacheKey(path, query);
-    final cached = await _cache.read(key);
+    Map<String, String> query,
+    Duration ttl,
+    String key,
+    int? searchGeneration,
+  ) async {
+    final cached = searchGeneration == null
+        ? await _cache.read(key)
+        : await _searchCache.read(key, searchGeneration);
     // The cache is evictable and may be damaged. Only a decoded body can
     // satisfy a request or serve as an offline fallback.
     final decodedCache = cached == null ? null : await _parseJson(cached.body);
     final cachedJson =
         decodedCache != null &&
-            _matchesRequestedResponse(path, params, decodedCache)
+            _matchesRequestedResponse(path, query, decodedCache)
         ? decodedCache
         : null;
     final now = _clock().toUtc().millisecondsSinceEpoch;
@@ -509,14 +515,19 @@ final class TmdbClient implements TmdbApi {
     switch (response.statusCode) {
       case 200:
         final json = await _parseJson(body);
-        if (json == null || !_matchesRequestedResponse(path, params, json)) {
+        if (json == null || !_matchesRequestedResponse(path, query, json)) {
           if (cachedJson != null) return cachedJson;
           throw const SourceException(
             SourceFailure.failed,
             'invalid catalog response',
           );
         }
-        await _cache.write(key, CachedResponse(body, now));
+        final entry = CachedResponse(body, now);
+        if (searchGeneration == null) {
+          await _cache.write(key, entry);
+        } else {
+          await _searchCache.write(key, entry, searchGeneration);
+        }
         return json;
       case 401:
         throw const SourceException(SourceFailure.unauthorized);

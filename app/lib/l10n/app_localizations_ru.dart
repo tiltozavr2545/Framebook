@@ -102,7 +102,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsSaveSearchHistoryDescription =>
-      'Хранить список недавно открытых фильмов и сериалов на этом устройстве.';
+      'Сохранять недавно открытые карточки и результаты поиска на этом устройстве.';
 
   @override
   String get navigationFloating => 'Плавающая';
@@ -284,7 +284,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get searchHistoryClearConfirm =>
-      'Удалить с этого устройства весь список недавно открытых фильмов и сериалов?';
+      'Удалить с этого устройства список недавно открытых карточек и кэш результатов поиска?';
 
   @override
   String get searchHistoryRemove => 'Удалить из истории';

@@ -34,6 +34,27 @@ void main() {
     expect(read.storedAt, 42);
   });
 
+  test('clear removes cached searches and interrupted search writes', () async {
+    const film = 'tmdb:/search/multi?query=film';
+    const people = 'tmdb:/search/person?query=person';
+    const card = 'tmdb:/movie/1?language=en-US';
+    const response = CachedResponse('{}', 42);
+    await cache.clearSearch();
+    await cache.write(film, response);
+    final oldFile = await cache.directory.list().single as File;
+    final staging = await cache.directory.createTemp('response-');
+    await oldFile.copy('${staging.path}/response.json');
+    await cache.write(people, response);
+    await cache.write(card, response);
+
+    await cache.clearSearch();
+
+    expect(await cache.read(film), isNull);
+    expect(await cache.read(people), isNull);
+    expect(staging.existsSync(), isFalse);
+    expect((await cache.read(card))?.body, response.body);
+  });
+
   test(
     'overlapping writers publish one complete response and clean up',
     () async {

@@ -198,19 +198,28 @@ class SecretsController extends Notifier<SecretsStatus> {
     try {
       vault = await _vault(account);
       if (!_valid(account, epoch)) return;
-      final revision = _revision;
+      var revision = _revision;
       final snapshot = await vault.unlock(
         password,
         initialKeys: _keys(),
         initialSource: _source,
       );
-      if (!_valid(account, epoch) || _revision != revision) return;
+      if (!_valid(account, epoch)) return;
       if (snapshot == null) {
         if (!createIfMissing) throw const SecretsMissing();
-        await vault.save(_keys(), _source);
-        if (!_valid(account, epoch)) return;
-        await vault.sync(createIfMissing: true);
+        // Edits can arrive while the first upload is in flight, before the
+        // normal enabled-state listener starts staging them.
+        var create = true;
+        do {
+          revision = _revision;
+          await vault.save(_keys(), _source);
+          if (!_valid(account, epoch)) return;
+          await vault.sync(createIfMissing: create);
+          if (!_valid(account, epoch)) return;
+          create = false;
+        } while (_revision != revision);
       } else {
+        if (_revision != revision) return;
         final merged = await vault.sync();
         if (!_valid(account, epoch) || _revision != revision) return;
         await _apply(merged, revision);
@@ -219,6 +228,7 @@ class SecretsController extends Notifier<SecretsStatus> {
       await _rememberEnabled(true, account);
       if (_valid(account, epoch)) {
         state = state.copyWith(enabled: true, locked: false);
+        if (_revision != revision) _changed();
       }
     } catch (e) {
       if (_valid(account, epoch)) state = state.copyWith(error: () => e);

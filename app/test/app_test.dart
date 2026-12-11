@@ -389,6 +389,9 @@ void main() {
       tester.element(find.byType(FramebookApp)),
     );
     final router = container.read(routerProvider);
+    final cache = container.read(responseCacheProvider) as MemoryResponseCache;
+    const recentQuery = 'tmdb:/search/person?query=old';
+    await cache.write(recentQuery, const CachedResponse('{}', 42));
     await container
         .read(searchHistoryProvider.notifier)
         .remember(
@@ -420,6 +423,7 @@ void main() {
     await settle(tester);
     expect(find.byType(MovieScreen), findsOneWidget);
     expect(container.read(searchHistoryProvider).single.title, 'Recent series');
+    expect(cache.entries.keys.where(isSearchResponseKey), [recentQuery]);
 
     router.go(Routes.search);
     await settle(tester);
@@ -430,11 +434,17 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(container.read(searchHistoryProvider), hasLength(1));
+    expect(cache.entries, contains(recentQuery));
     await tester.tap(clear);
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
     await settle(tester);
     expect(container.read(searchHistoryProvider), isEmpty);
+    expect(cache.entries.keys.where(isSearchResponseKey), isEmpty);
+    expect(
+      cache.entries.keys.any((key) => key.startsWith('tmdb:/movie/603?')),
+      isTrue,
+    );
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
   });
 

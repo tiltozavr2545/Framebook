@@ -6,6 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../app/preferences.dart';
+
+const _searchKeyPrefix = 'tmdb:/search/';
+
+bool isSearchResponseKey(String key) => key.startsWith(_searchKeyPrefix);
+
 /// A stored response body and when it was received (UTC ms).
 final class CachedResponse {
   const CachedResponse(this.body, this.storedAt);
@@ -23,6 +29,55 @@ final class CachedResponse {
 abstract interface class ResponseCache {
   Future<CachedResponse?> read(String key);
   Future<void> write(String key, CachedResponse response);
+  Future<void> clearSearch();
+}
+
+/// Share one write queue across clients so clearing waits for active writes.
+/// Changes of consent also invalidate outstanding requests across clients.
+final class SearchResponseCache {
+  SearchResponseCache(this._cache, {bool enabled = true}) : _enabled = enabled;
+
+  final ResponseCache _cache;
+  bool _enabled;
+  int _generation = 0;
+  Future<void> _writes = Future.value();
+
+  int get generation => _generation;
+
+  set enabled(bool value) {
+    if (_enabled == value) return;
+    _enabled = value;
+    _generation++;
+  }
+
+  bool _accepts(int generation) => _enabled && _generation == generation;
+
+  Future<CachedResponse?> read(String key, int generation) async {
+    if (!_accepts(generation)) return null;
+    await _writes;
+    if (!_accepts(generation)) return null;
+    final response = await _cache.read(key);
+    return _accepts(generation) ? response : null;
+  }
+
+  Future<void> write(String key, CachedResponse response, int generation) =>
+      _enqueue(() async {
+        if (_accepts(generation)) await _cache.write(key, response);
+      });
+
+  Future<void> clear() {
+    _generation++;
+    return _enqueue(_cache.clearSearch);
+  }
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final operation = _writes.then((_) => action());
+    _writes = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return operation;
+  }
 }
 
 /// One file per key in the app's cache directory. The OS may wipe it, and
@@ -89,6 +144,43 @@ final class FileResponseCache implements ResponseCache {
     }
   }
 
+  @override
+  Future<void> clearSearch() async {
+    // Both old and new envelopes open with their key. Inspect a fixed-size
+    // header so clearing does not parse or load any cached response bodies.
+    const header = '{"key":"$_searchKeyPrefix';
+    try {
+      await for (final entry in directory.list(followLinks: false)) {
+        // An interrupted process can also leave a complete staging file.
+        final response =
+            entry is Directory && p.basename(entry.path).startsWith('response-')
+            ? File(p.join(entry.path, 'response.json'))
+            : entry;
+        if (response is! File || !response.path.endsWith('.json')) continue;
+        try {
+          final file = await response.open();
+          final List<int> prefix;
+          try {
+            prefix = await file.read(header.length);
+          } finally {
+            await file.close();
+          }
+          if (ascii.decode(prefix, allowInvalid: true) == header) {
+            await entry.delete(recursive: entry is Directory);
+          }
+        } on FileSystemException {
+          // The cache entry may have been evicted during the scan.
+          // ignore: avoid_slow_async_io
+          if (await response.exists()) rethrow;
+        }
+      }
+    } on FileSystemException {
+      // The OS can evict the cache directory while clearing it.
+      // ignore: avoid_slow_async_io
+      if (await directory.exists()) rethrow;
+    }
+  }
+
   /// Deletes entries older than [maxAge]: past the longest TTL nobody needs
   /// them, not even offline.
   Future<void> prune(Duration maxAge, {DateTime? now}) async {
@@ -129,3 +221,15 @@ String _encodeEnvelope((String, CachedResponse) input) => jsonEncode({
 final responseCacheProvider = Provider<ResponseCache>(
   (ref) => throw UnimplementedError('Overridden in main()'),
 );
+
+final searchResponseCacheProvider = Provider<SearchResponseCache>((ref) {
+  final cache = SearchResponseCache(
+    ref.watch(responseCacheProvider),
+    enabled: ref.read(searchHistoryEnabledProvider),
+  );
+  ref.listen(
+    searchHistoryEnabledProvider,
+    (_, enabled) => cache.enabled = enabled,
+  );
+  return cache;
+});

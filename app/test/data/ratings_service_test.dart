@@ -174,6 +174,44 @@ void main() {
   });
 
   group('matching ids', () {
+    test('legacy OMDb misses are cleared once', () async {
+      serve(
+        (_) => (
+          status: 200,
+          body: '{"Response":"False","Error":"Movie not found!"}',
+        ),
+      );
+      final ratings = service(poiskkino: false);
+      await ratings.refresh(matrix);
+      expect(
+        (await rows(matrix))[RatingSource.imdb]?.status,
+        RatingStatus.notFound,
+      );
+      await db.clearLegacyOmdbMisses();
+      expect((await rows(matrix))[RatingSource.imdb], isNull);
+      expect((await rows(matrix))[RatingSource.tmdb]?.status, RatingStatus.ok);
+      await ratings.refresh(matrix);
+      await db.clearLegacyOmdbMisses();
+      expect(
+        (await rows(matrix))[RatingSource.imdb]?.status,
+        RatingStatus.notFound,
+      );
+    });
+
+    test(
+      'an IMDb ID becoming available triggers a lookup immediately',
+      () async {
+        final ratings = service(poiskkino: false);
+        await ratings.refresh(RatingTarget(key: matrix.key));
+        expect(http.requests, isEmpty);
+        expect(await rows(matrix), isEmpty);
+
+        await ratings.refresh(matrix);
+        expect(hosts(), ['www.omdbapi.com']);
+        expect((await rows(matrix))[RatingSource.imdb]?.value, 8.7);
+      },
+    );
+
     test(
       'no imdb id: PoiskKino by tmdb id and type; OMDb is not asked',
       () async {
@@ -185,8 +223,8 @@ void main() {
         final r = await rows(noImdb);
         // tmdb 603 returns a 1997 series first; the film is the one taken.
         expect(r[RatingSource.kp]!.value, 8.501);
-        expect(r[RatingSource.imdb]!.status, RatingStatus.notFound);
-        expect(r[RatingSource.rt]!.status, RatingStatus.notFound);
+        expect(r[RatingSource.imdb], isNull);
+        expect(r[RatingSource.rt], isNull);
         expect(hosts(), ['api.poiskkino.dev']);
         expect(
           http.requests.single.uri.queryParameters['externalId.tmdb'],

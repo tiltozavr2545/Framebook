@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor, driftRuntimeOptions;
+    show
+        ApplyInterceptor,
+        QueryExecutor,
+        QueryInterceptor,
+        TransactionExecutor,
+        driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +116,33 @@ final class _FailingSyncMetadata extends QueryInterceptor {
   }
 }
 
+final class _AfterSyncSnapshot extends QueryInterceptor {
+  Future<void> Function()? edit;
+  bool _acknowledged = false;
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (edit != null && args.contains(SyncStore.lastSyncKey)) {
+      _acknowledged = true;
+    }
+    return super.runInsert(executor, statement, args);
+  }
+
+  @override
+  Future<void> commitTransaction(TransactionExecutor inner) async {
+    await super.commitTransaction(inner);
+    final action = edit;
+    if (_acknowledged && action != null) {
+      edit = null;
+      await action();
+    }
+  }
+}
+
 final class _UnavailableRestoreGoogle extends FakeGoogleAccount {
   _UnavailableRestoreGoogle(super.remote);
 
@@ -172,6 +204,18 @@ final class _BlockingRemote extends MemoryRemote {
       await release!.future;
     }
     return super.update(id, bytes);
+  }
+}
+
+final class _FailingRepairRemote extends MemoryRemote {
+  bool Function(String)? rejectCreate;
+
+  @override
+  Future<RemoteFile> create(String name, List<int> bytes) {
+    if (rejectCreate?.call(name) ?? false) {
+      throw const SyncException(SyncFailure.failed);
+    }
+    return super.create(name, bytes);
   }
 }
 
@@ -377,6 +421,59 @@ void main() {
     );
     expect(google.closedAccesses, greaterThan(0));
   });
+
+  for (final failArchiving in [true, false]) {
+    test(
+      'backup repair reports the stage that failed: archive=$failArchiving',
+      () async {
+        final remote = _FailingRepairRemote();
+        final google = FakeGoogleAccount(remote);
+        final (container, library) = await device('a', google);
+        final controller = container.read(syncControllerProvider.notifier);
+        await library.rate(film, scoreHalf: 17, note: null);
+        final backup = remote.put(
+          SyncEngine.backupName(DateTime(2026, 11, 1)),
+          await controller.export(),
+        );
+        await controller.signIn();
+        final main = (await remote.list()).firstWhere(
+          (f) => f.name == SyncFile.name,
+        );
+        remote.put(SyncFile.name, [1, 2, 3], id: main.id);
+        await library.rate(other, scoreHalf: 12, note: 'Local note');
+        await controller.sync();
+        remote.rejectCreate = (name) => failArchiving
+            ? name.startsWith('framebook-corrupt-')
+            : name == SyncFile.name;
+
+        final restoration = controller.restore(backup, repairBroken: true);
+        if (failArchiving) {
+          await expectLater(restoration, throwsA(isA<SyncException>()));
+          expect(
+            (await library.watchRating(other.single.key).first)?.note,
+            'Local note',
+          );
+          expect(remote.files[main.id]?.bytes, [1, 2, 3]);
+        } else {
+          await restoration;
+          expect(await library.watchRating(other.single.key).first, isNull);
+          expect(remote.files[main.id], isNull);
+          expect(
+            remote.names.where((name) => name.startsWith('framebook-corrupt-')),
+            hasLength(1),
+          );
+        }
+        expect(
+          container.read(syncControllerProvider).error,
+          SyncFailure.failed,
+        );
+        expect(
+          (await library.watchRating(film.single.key).first)?.scoreHalf,
+          17,
+        );
+      },
+    );
+  }
 
   test('an export imports elsewhere by merging', () async {
     final (a, libraryA) = await device('a', FakeGoogleAccount(MemoryRemote()));
@@ -738,6 +835,39 @@ void main() {
       if (SyncFile.decode(main.bytes).liveRatings == 2) return;
     }
     fail('The edit made during upload was not synced');
+  });
+
+  test('an edit after the final snapshot triggers another sync', () async {
+    final remote = _BlockingRemote();
+    final google = FakeGoogleAccount(remote)..signedIn = true;
+    final interceptor = _AfterSyncSnapshot();
+    final (container, library) = await device(
+      'a',
+      google,
+      debounce: Duration.zero,
+      storedAccount: google.email,
+      lastSyncAt: DateTime.now().millisecondsSinceEpoch,
+      interceptor: interceptor,
+      beforeListen: () => Library(
+        databases.last,
+        deviceId: 'a',
+      ).rate(film, scoreHalf: 17, note: null),
+    );
+    final caller = Zone.current;
+    interceptor.edit = () => caller.run(() async {
+      await library.rate(other, scoreHalf: 12, note: null);
+      await pumpEventQueue();
+    });
+    final secondUpload = Completer<void>();
+    remote.entered = secondUpload;
+    remote.release = Completer<void>()..complete();
+    final controller = container.read(syncControllerProvider.notifier);
+    await controller.sync();
+    await secondUpload.future.timeout(const Duration(seconds: 5));
+    await controller.sync();
+
+    final main = remote.files.values.firstWhere((f) => f.name == SyncFile.name);
+    expect(SyncFile.decode(main.bytes).liveRatings, 2);
   });
 
   test(

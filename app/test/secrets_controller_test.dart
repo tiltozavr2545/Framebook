@@ -46,11 +46,18 @@ class GateGoogle extends FakeGoogleAccount {
 }
 
 class GateRemote extends MemoryRemote {
+  Future<void> Function()? beforeCreate;
   int listCalls = 0;
   @override
   Future<List<RemoteFile>> list() {
     listCalls++;
     return super.list();
+  }
+
+  @override
+  Future<RemoteFile> create(String name, List<int> bytes) async {
+    await beforeCreate?.call();
+    return super.create(name, bytes);
   }
 
   Completer<void>? entered;
@@ -136,6 +143,54 @@ void main() {
     expect(shared.divergenceSource, 'imdb');
     container.dispose();
   });
+
+  test(
+    'first vault upload also saves key edits made during creation',
+    () async {
+      await setup();
+      start();
+      addTearDown(container.dispose);
+      await settle();
+      final keys = container.read(apiKeysProvider.notifier);
+      await keys.save(
+        ApiSource.omdb,
+        const StoredKey('before', verified: true),
+      );
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      remote.beforeCreate = () {
+        entered.complete();
+        return release.future;
+      };
+
+      final controller = container.read(secretsControllerProvider.notifier);
+      final enabled = controller.enable('password123');
+      await entered.future.timeout(const Duration(seconds: 10));
+      try {
+        await keys.save(
+          ApiSource.omdb,
+          const StoredKey('after', verified: true),
+        );
+      } finally {
+        release.complete();
+      }
+      await enabled;
+      expect(container.read(secretsControllerProvider).enabled, isTrue);
+
+      final other = SecretsVault(
+        remote: remote,
+        storage: MemoryKeyStorage(),
+        accountId: 'other',
+        deviceId: 'other',
+      );
+      final snapshot = await other.unlock('password123');
+      expect(snapshot?.keys['omdb']?.value, 'after');
+      expect(
+        (await ApiKeyStore(storage).load())[ApiSource.omdb]?.value,
+        'after',
+      );
+    },
+  );
 
   test(
     'deletion suspends edits, resume and overwrite until completion',

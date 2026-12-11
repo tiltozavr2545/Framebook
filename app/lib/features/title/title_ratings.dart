@@ -184,6 +184,7 @@ RatingCellState ratingCellState({
   required RatingsView view,
   required ApiSource? provider,
   required int nowMillis,
+  bool canQueryOmdb = true,
 }) {
   final row = view.rows[source];
   final refreshing =
@@ -201,6 +202,7 @@ RatingCellState ratingCellState({
   }
   if (view.localFailure) return const RatingFailed(SourceFailure.failed);
   if (provider == null) return RatingNeedsKey(RatingsService.keyFor(source));
+  if (provider == ApiSource.omdb && !canQueryOmdb) return const RatingNoData();
   if (refreshing) return const RatingLoading();
   final failure = view.failures[provider];
   if (failure != null) return RatingFailed(failure);

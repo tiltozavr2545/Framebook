@@ -36,6 +36,7 @@ Future<Widget> initializeApp() async {
       await SyncStore(
         db,
       ).preparePartIdentities(DateTime.now().toUtc().millisecondsSinceEpoch);
+      await db.clearLegacyOmdbMisses();
       return id;
     });
     final keyStore = ApiKeyStore(SecureKeyStorage());

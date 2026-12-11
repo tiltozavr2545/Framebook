@@ -337,7 +337,8 @@ class SyncController extends Notifier<SyncStatus> {
       }
       return;
     }
-    _changedDuringSync = report.pendingChanges;
+    // A table update can arrive after the engine reads its final snapshot.
+    _changedDuringSync = _changedDuringSync || report.pendingChanges;
     await _store.setStateValue(_errorKey, null);
     if (ref.mounted) {
       state = state.copyWith(
@@ -440,6 +441,7 @@ class SyncController extends Notifier<SyncStatus> {
     if (!repairBroken) {
       final copy = await _withDrive((engine) => engine.readBackup(backup));
       await _replace(copy);
+      if (state.account != null) unawaited(sync());
       return;
     }
     if (_suspended) return;
@@ -448,14 +450,26 @@ class SyncController extends Notifier<SyncStatus> {
     try {
       await _running;
       state = state.copyWith(busy: true);
-      final report = await _withDrive((engine) async {
+      final copy = await _withDrive((engine) async {
         final copy = await engine.readBackup(backup);
-        return engine.restoreAndRepair(copy);
+        await engine.removeBrokenStateFiles();
+        return copy;
       });
-      await _acceptReport(report);
+      await _replace(copy);
+      // The local restore is complete. A later upload failure belongs to
+      // ordinary sync and must not be reported as a failed local restore.
+      state = state.copyWith(error: () => null);
+      try {
+        await _store.setStateValue(_errorKey, null);
+      } on Exception {
+        // The next successful sync can clear the persisted error.
+      }
     } on SyncException catch (e) {
       await _fail(e.failure);
       rethrow;
+    } on Exception {
+      await _fail(SyncFailure.failed);
+      throw const SyncException(SyncFailure.failed);
     } finally {
       _suspended = false;
       if (ref.mounted) {
@@ -463,6 +477,7 @@ class SyncController extends Notifier<SyncStatus> {
         if (_changedDuringSync && state.stale == null) _changed();
       }
     }
+    await sync();
   }
 
   /// The export file: the same format as the file in Drive.
@@ -536,8 +551,8 @@ class SyncController extends Notifier<SyncStatus> {
         return null;
       });
       if (updated != null) return updated;
-      if (state.account != null) unawaited(sync());
     }
+    if (state.account != null) unawaited(sync());
     return null;
   }
 
@@ -549,7 +564,6 @@ class SyncController extends Notifier<SyncStatus> {
       deviceId: ref.read(deviceIdProvider),
       now: _now,
     );
-    if (state.account != null) unawaited(sync());
   }
 }
 

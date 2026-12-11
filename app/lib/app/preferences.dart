@@ -45,6 +45,35 @@ final floatingNavigationProvider =
       FloatingNavigationNotifier.new,
     );
 
+class SearchHistoryEnabledNotifier extends Notifier<bool> {
+  static const storageKey = 'search_history_enabled';
+  late PreferenceWrites<bool> _writes;
+
+  @override
+  bool build() {
+    final enabled =
+        ref.watch(sharedPreferencesProvider).getBool(storageKey) ?? true;
+    _writes = PreferenceWrites(enabled);
+    return enabled;
+  }
+
+  Future<void> set(bool enabled) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final writes = _writes;
+    state = enabled;
+    return writes.save(enabled, () => prefs.setBool(storageKey, enabled), (
+      saved,
+    ) {
+      if (ref.mounted && identical(writes, _writes)) state = saved;
+    });
+  }
+}
+
+final searchHistoryEnabledProvider =
+    NotifierProvider<SearchHistoryEnabledNotifier, bool>(
+      SearchHistoryEnabledNotifier.new,
+    );
+
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   late PreferenceWrites<ThemeMode> _writes;
   @override

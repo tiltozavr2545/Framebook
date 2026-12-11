@@ -97,7 +97,8 @@ Building:
 - Without `key.properties` a release build **fails** rather than being
   silently signed with the debug key. To check that it compiles there is
   `make build-apk-check`: it explicitly allows debug signing, and CI builds
-  the same way.
+  the same way. Regular debug builds use the debug key without release signing
+  setup.
 - To build signed on another machine, copy `~/.config/framebook/` and
   `app/android/key.properties` there (the key path in it is absolute — adjust
   it for that machine).

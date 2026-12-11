@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/preferences.dart';
 import '../../app/router.dart';
+import '../../data/response_cache.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/preference_action.dart';
 import '../search/search_history.dart';
@@ -141,6 +142,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => _clearSearchHistory(
               context,
               ref.read(searchHistoryProvider.notifier),
+              ref.read(searchResponseCacheProvider),
             ),
           ),
           const Divider(),
@@ -158,6 +160,7 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _clearSearchHistory(
     BuildContext context,
     SearchHistoryNotifier history,
+    SearchResponseCache cache,
   ) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
@@ -178,7 +181,9 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await savePreference(context, history.clear);
+      await savePreference(context, () async {
+        await Future.wait([cache.clear(), history.clear()]);
+      });
     }
   }
 }

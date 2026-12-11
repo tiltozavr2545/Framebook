@@ -30,6 +30,7 @@ final tmdbProvider = Provider<TmdbApi>((ref) {
     key: key?.value ?? '',
     language: ref.watch(contentLanguageProvider),
     parseJson: ref.watch(catalogJsonParserProvider),
+    searchCache: ref.watch(searchResponseCacheProvider),
   );
 });
 

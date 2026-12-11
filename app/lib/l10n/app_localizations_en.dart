@@ -102,7 +102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSaveSearchHistoryDescription =>
-      'Keep a list of recently opened films and series on this device.';
+      'Keep recently opened titles and search results on this device.';
 
   @override
   String get navigationFloating => 'Floating';
@@ -284,7 +284,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchHistoryClearConfirm =>
-      'Remove all recently opened films and series from this device?';
+      'Remove recently opened titles and cached search results from this device?';
 
   @override
   String get searchHistoryRemove => 'Remove from history';
