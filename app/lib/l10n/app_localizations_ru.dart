@@ -98,6 +98,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsNavigationStyle => 'Нижняя панель';
 
   @override
+  String get settingsSaveSearchHistory => 'Сохранять историю поиска';
+
+  @override
+  String get settingsSaveSearchHistoryDescription =>
+      'Сохранять недавно открытые карточки и результаты поиска на этом устройстве.';
+
+  @override
   String get navigationFloating => 'Плавающая';
 
   @override
@@ -273,7 +280,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchHistory => 'Недавно открытые';
 
   @override
-  String get searchHistoryClear => 'Очистить историю';
+  String get searchHistoryClear => 'Очистить историю поиска';
+
+  @override
+  String get searchHistoryClearConfirm =>
+      'Удалить с этого устройства список недавно открытых карточек и кэш результатов поиска?';
 
   @override
   String get searchHistoryRemove => 'Удалить из истории';

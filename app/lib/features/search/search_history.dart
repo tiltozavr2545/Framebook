@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/preference_writes.dart';
 import '../../app/preferences.dart';
 import '../../data/sources/tmdb/tmdb_models.dart';
 import '../../data/work_key.dart';
@@ -38,9 +39,7 @@ final class SearchHistoryEntry {
 class SearchHistoryNotifier extends Notifier<List<SearchHistoryEntry>> {
   static const limit = 20;
   static const storageKey = 'recent_search_titles_v1';
-  Future<void> _writes = Future.value();
-  List<SearchHistoryEntry> _persisted = const [];
-  int _revision = 0;
+  late PreferenceWrites<List<SearchHistoryEntry>> _writes;
 
   @override
   List<SearchHistoryEntry> build() {
@@ -78,15 +77,24 @@ class SearchHistoryNotifier extends Notifier<List<SearchHistoryEntry>> {
         // A damaged preference must not prevent Discover from opening.
       }
     }
-    return _persisted = List.unmodifiable(entries);
+    final initial = List<SearchHistoryEntry>.unmodifiable(entries);
+    _writes = PreferenceWrites(initial);
+    return initial;
   }
 
-  Future<void> remember(SearchHistoryEntry entry) => _save(
-    [
-      entry,
-      ...state.where((other) => other.key != entry.key),
-    ].take(limit).toList(),
-  );
+  Future<void> remember(SearchHistoryEntry entry) async {
+    if (!ref.read(searchHistoryEnabledProvider)) return;
+    try {
+      await _save(
+        [
+          entry,
+          ...state.where((other) => other.key != entry.key),
+        ].take(limit).toList(),
+      );
+    } on Object {
+      // Recent-title metadata must not interrupt opening a title.
+    }
+  }
 
   Future<void> remove(WorkKey key) =>
       _save(state.where((entry) => entry.key != key).toList());
@@ -94,23 +102,19 @@ class SearchHistoryNotifier extends Notifier<List<SearchHistoryEntry>> {
 
   Future<void> _save(List<SearchHistoryEntry> entries) {
     final next = List<SearchHistoryEntry>.unmodifiable(entries);
-    final revision = ++_revision;
     final prefs = ref.read(sharedPreferencesProvider);
+    final writes = _writes;
     state = next;
-    return _writes = _writes.then((_) async {
-      try {
-        final saved = await prefs.setStringList(
-          storageKey,
-          next.map((entry) => jsonEncode(entry.toJson())).toList(),
-        );
-        if (!saved) throw StateError('Could not save search history');
-        _persisted = next;
-      } on Object {
-        // Recent-title metadata must not interrupt opening a title. Roll back
-        // only the latest draft; newer queued user actions remain authoritative.
-        if (ref.mounted && revision == _revision) state = _persisted;
-      }
-    });
+    return writes.save(
+      next,
+      () => prefs.setStringList(
+        storageKey,
+        next.map((entry) => jsonEncode(entry.toJson())).toList(),
+      ),
+      (saved) {
+        if (ref.mounted && identical(writes, _writes)) state = saved;
+      },
+    );
   }
 }
 

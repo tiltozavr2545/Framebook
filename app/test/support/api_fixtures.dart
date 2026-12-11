@@ -93,6 +93,10 @@ final class MemoryResponseCache implements ResponseCache {
   @override
   Future<void> write(String key, CachedResponse response) async =>
       entries[key] = response;
+
+  @override
+  Future<void> clearSearch() async =>
+      entries.removeWhere((key, _) => isSearchResponseKey(key));
 }
 
 /// A transparent 1×1 PNG: the poster in widget tests instead of the network.

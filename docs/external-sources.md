@@ -196,7 +196,10 @@ Manual linking ("this is the wrong film on Kinopoisk") is in
 
 ## Cache and lifetimes
 
-TMDB responses use the file cache; PoiskKino/OMDb results use local
+TMDB responses use the file cache. Search requests bypass disk while search
+history is disabled. Clearing history removes title and people search entries,
+including queries in the cache keys. Responses from searches already in flight
+cannot repopulate the cleared cache. PoiskKino/OMDb results use local
 `external_ratings` rows. IMDb from PoiskKino is considered missing once an
 OMDb key is added, allowing replacement by the preferred OMDb result.
 
@@ -274,8 +277,11 @@ cached value and says "daily limit used up".
 
 **Background refresh** runs while the app is open (no OS background tasks in
 the MVP). Each pass first fills missing/error ratings for every configured
-source, then refreshes stale known answers. A known value or definite
-`not_found` is not refreshed in the first phase just because another source
+source, then refreshes stale known answers. An OMDb lookup without sufficient
+identifiers waits for catalog metadata without caching a negative response.
+Existing OMDb misses are cleared once on startup so older cached misses can
+be retried. A known value or definite `not_found` is not refreshed in the first
+phase just because another source
 is missing. This protects the Kinopoisk catch-up allowance from unrelated
 IMDb gaps. Fresh answers are reused; a real `not_found` keeps its normal TTL.
 Requests run sequentially with pauses. The PoiskKino ceiling is three quarters

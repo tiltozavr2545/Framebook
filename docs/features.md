@@ -70,13 +70,18 @@ and popular people. A failed popular-people load offers Retry below local rows.
 
 The recent-title dropdown opens only from the focused, empty title field.
 It contains the latest 20 films/series opened from search results, with
-individual removal and Clear. Reopening a title moves it to the top.
-Queries, pagination and people results are not recorded. Typing, changing
+individual removal. Reopening a title moves it to the top.
+The dropdown records title selections. Typing, changing
 mode, selection or loss of focus closes the overlay. Clearing a query leaves
 it closed until another tap. It overlays content without moving the shelves.
+Search history is enabled by default. Turning it off in Settings hides the
+dropdown and stops saving title selections and search responses to disk.
+**Clear search history** removes the recent titles and cached film, series and
+people searches after confirmation, even when saving is off.
 Its storage boundary is listed in the [data model](data-model.md#outside-the-database).
 History writes run in order. Failed persistence restores the latest saved
-history without interrupting title navigation.
+state. Explicit changes report a recoverable error, and opening titles
+continues after a failed history write.
 
 ## Title cards
 

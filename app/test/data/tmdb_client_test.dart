@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:framebook/data/http.dart';
@@ -37,6 +39,47 @@ void main() {
     now = DateTime.utc(2026, 10, 24, 12);
     serve(apiFixtures);
   });
+
+  test(
+    'requests pending when clearing or disabling cannot cache later',
+    () async {
+      final searchCache = SearchResponseCache(cache);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final api = TmdbClient(
+        dio,
+        cache,
+        key: 'test',
+        language: 'en-US',
+        searchCache: searchCache,
+        parseJson: (body) async {
+          if (!entered.isCompleted) {
+            entered.complete();
+            await release.future;
+          }
+          return tryJson(body);
+        },
+      );
+      serve(
+        (_) => (status: 200, body: '{"page":1,"total_pages":0,"results":[]}'),
+      );
+      final pending = api.search('before clearing');
+      await entered.future.timeout(const Duration(seconds: 5));
+      try {
+        await searchCache.clear();
+        searchCache.enabled = false;
+        await api.searchPeople('while disabled');
+        searchCache.enabled = true;
+      } finally {
+        release.complete();
+      }
+      await pending;
+      expect(cache.entries, isEmpty);
+
+      await api.search('after-enabling');
+      expect(cache.entries.keys.single, contains('after-enabling'));
+    },
+  );
 
   for (final people in [false, true]) {
     test(

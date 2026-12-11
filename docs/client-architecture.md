@@ -78,9 +78,10 @@ timer-based retries remain disabled.
 
 ## Device preferences
 
-Theme, language, navigation style and comparison-source selections update
-optimistically while per-preference writes serialize. A rejected/failed write
-restores the latest successful selection only when no newer selection is queued.
+Theme, language, navigation style, comparison source and search history
+preferences update optimistically while per-preference writes serialize.
+A failed write restores the latest successful value only when no newer
+write is queued.
 UI actions report a recoverable error. Comparison-source rollback preserves
 the current title-kind filter, sort and divergence direction.
 Storage and synchronization boundaries belong to the

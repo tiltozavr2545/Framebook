@@ -128,6 +128,25 @@ class AppDatabase extends _$AppDatabase {
   Future<List<ExternalRating>> externalRatingsFor(String workKey) =>
       (select(externalRatings)..where((r) => r.workKey.equals(workKey))).get();
 
+  /// Older releases stored missing identifiers as OMDb misses. Those rows
+  /// cannot be distinguished from actual negative responses.
+  Future<void> clearLegacyOmdbMisses() => transaction(() async {
+    const marker = 'cleared_legacy_omdb_misses';
+    final existing = await (select(
+      syncState,
+    )..where((row) => row.key.equals(marker))).getSingleOrNull();
+    if (existing != null) return;
+    await (delete(externalRatings)..where(
+          (row) =>
+              row.via.equalsValue(ApiSource.omdb) &
+              row.status.equalsValue(RatingStatus.notFound),
+        ))
+        .go();
+    await into(
+      syncState,
+    ).insert(SyncStateCompanion.insert(key: marker, value: '1'));
+  });
+
   /// Whole rows, nulls included: a data class passed as is would leave a
   /// null `value` out of the update and keep an old one under a new status.
   Future<void> putExternalRatings(List<ExternalRating> rows) => batch(

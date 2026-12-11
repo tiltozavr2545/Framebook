@@ -34,6 +34,12 @@ final class RatingTarget {
   /// TMDB doesn't know.
   final String? seriesImdbId;
 
+  bool get canQueryOmdb => switch (key.kind) {
+    WorkKind.movie || WorkKind.tv => imdbId != null,
+    WorkKind.season => seriesImdbId != null,
+    WorkKind.episode => imdbId != null || seriesImdbId != null,
+  };
+
   @override
   bool operator ==(Object other) =>
       other is RatingTarget &&
@@ -168,6 +174,7 @@ final class RatingsService {
     final outcomes = <ApiSource, SourceFailure?>{};
     for (final api in const [ApiSource.poiskkino, ApiSource.omdb]) {
       if (cancelled?.call() ?? false) break;
+      if (api == ApiSource.omdb && !target.canQueryOmdb) continue;
       final sources = shownFor(
         target.key.kind,
       ).where((s) => providerOf(s, target.key.kind) == api).toList();
@@ -291,9 +298,6 @@ final class RatingsService {
       ApiSource.tmdb => throw ArgumentError.value(api),
     };
     if (request == null) {
-      await _db.putExternalRatings([
-        for (final s in sources) _row(key, s, api, now, RatingStatus.notFound),
-      ]);
       return null;
     }
 

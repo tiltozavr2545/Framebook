@@ -305,7 +305,10 @@ faithfully as a correct change. So, separately:
   When the main file is unreadable, the restore confirmation explicitly offers
   repair. All state files are validated first: a newer format aborts repair.
   Corrupt originals are archived under `framebook-corrupt-*`, checked again by
-  metadata, and removed from the active state-file set before ordinary sync.
+  metadata, and removed from the active state-file set before local replacement.
+  A failure in these steps leaves the local library intact. After local
+  replacement, uploading the restored data follows ordinary sync and reports
+  any upload failure in the sync status.
   Readable sibling files are merged normally. Daily backups and the encrypted
   vault are retained. The existing Drive metadata-check/deletion race still
   applies; repair is an explicit user action, never automatic.
@@ -367,7 +370,8 @@ the encrypted file. Each API key has its own monotonic UTC timestamp and
 device id; removal is an explicit versioned tombstone. The comparison source
 has a separate register. Enabling or unlocking therefore merges keys that
 exist only on this phone with keys from Drive instead of replacing either
-side wholesale. The authenticated envelope is version 2; the app reads
+side wholesale. An edit during the first upload is staged and uploaded before
+the new vault is marked enabled. The authenticated envelope is version 2. The app reads
 version 1 and upgrades it on the next successful write, while older clients
 reject version 2 rather than discarding its per-key metadata.
 

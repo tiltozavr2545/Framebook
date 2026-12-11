@@ -278,9 +278,9 @@ files. Details are in [sync.md](sync.md).
 
 ## Outside the database
 
-- **Recent-title history** — a bounded mini-snapshot list in
-  SharedPreferences. Device-local, excluded from rating exports/Drive sync;
-  malformed stored entries are skipped. UI rules are in
+- **Recent-title history** — a bounded mini-snapshot list and its recording
+  switch in SharedPreferences. Both are device-local and excluded from rating
+  exports and Drive sync. Malformed stored entries are skipped. UI rules are in
   [product behavior](features.md#discover-and-search).
 - **API keys** — `flutter_secure_storage`, never in SQLite or the rating
   sync file. Optional password-encrypted key sync uses a separate Drive file
@@ -293,8 +293,9 @@ files. Details are in [sync.md](sync.md).
 - **Hidden Discover suggestions** — typed natural keys in the per-device
   `shared_preferences.recommendation_hidden` list. They are not ratings,
   watchlist deletions or negative taste evidence; no sync/export change.
-- **The HTTP cache of API responses, and images** — on disk, evictable; see
-  [external-sources.md](external-sources.md#cache-and-lifetimes).
+- **The HTTP cache of API responses, and images** — on disk, evictable. Search
+  cache retention follows the history preference. See
+  [external sources](external-sources.md#cache-and-lifetimes).
 - **People analytics** — compact credits in the same evictable disk cache,
   keyed by content language, natural work key and its stored TMDB identity.
   The enrichment/coverage contract is in [analytics](analytics.md#credit-enrichment).

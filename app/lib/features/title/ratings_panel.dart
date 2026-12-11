@@ -57,6 +57,7 @@ class RatingsPanel extends ConsumerWidget {
                           source: source,
                           view: view,
                           provider: service.providerOf(source, kind),
+                          canQueryOmdb: target.canQueryOmdb,
                           nowMillis: now,
                         ),
                   myScoreHalf: mine,

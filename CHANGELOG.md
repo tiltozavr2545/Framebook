@@ -610,3 +610,14 @@ Versions are listed from oldest to newest; append new entries at the end.
 - Start the main screen sooner by loading independent local settings and
   preparing the database concurrently. Keep the top Discover shelves in
   place as their contents and personal recommendations load.
+
+## 0.9.8 — Search history controls (build 28)
+
+- Turn off search history or clear recently opened films and series in Settings.
+- Apply a Drive backup locally after the damaged cloud file has been archived
+  and removed. Keep edits made at the end of sync queued for upload.
+- Preserve API key changes made during the first encrypted backup upload.
+- Stop caching searches on disk while history is off and clear cached title
+  and people searches along with the recently opened list.
+- Retry IMDb scores once a title gains the IMDb identifier needed for lookup.
+- Build Android debug variants without release signing credentials.

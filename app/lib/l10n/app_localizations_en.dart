@@ -98,6 +98,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNavigationStyle => 'Navigation bar';
 
   @override
+  String get settingsSaveSearchHistory => 'Save search history';
+
+  @override
+  String get settingsSaveSearchHistoryDescription =>
+      'Keep recently opened titles and search results on this device.';
+
+  @override
   String get navigationFloating => 'Floating';
 
   @override
@@ -273,7 +280,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHistory => 'Recently opened';
 
   @override
-  String get searchHistoryClear => 'Clear history';
+  String get searchHistoryClear => 'Clear search history';
+
+  @override
+  String get searchHistoryClearConfirm =>
+      'Remove recently opened titles and cached search results from this device?';
 
   @override
   String get searchHistoryRemove => 'Remove from history';

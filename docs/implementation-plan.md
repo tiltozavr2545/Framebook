@@ -7,9 +7,9 @@ verification evidence in the [review reports](reviews/README.md).
 
 ## Current work
 
-Implementation, automated checks and a debug APK build are complete for
-0.9.7+27. The [changelog](../CHANGELOG.md#097--startup-and-network-recovery-build-27)
-describes the changes, and the [0.9.7 report](reviews/0.9.7/README.md) records
+Search history controls are implemented and covered by automated checks for
+0.9.8+28. The [changelog](../CHANGELOG.md#098--search-history-controls-build-28)
+describes the changes, and the [0.9.8 report](reviews/0.9.8/README.md) records
 the results. Earlier verification is indexed by version in the
 [review reports](reviews/README.md).
 

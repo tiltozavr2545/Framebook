@@ -20,6 +20,7 @@ in the [implementation plan](../implementation-plan.md).
 | [0.9.5 review](0.9.5/README.md) | Responsiveness, bounded reads/workers, action races and storage-failure recovery in the unreleased version |
 | [0.9.6 statistics](0.9.6/README.md) | Restored presentation, responsive average and signed device update |
 | [0.9.7 startup and network recovery](0.9.7/README.md) | Cold-start layout, failed-load retries and Android network changes |
+| [0.9.8 search history controls](0.9.8/README.md) | Recording preference, clearing and persistence |
 
 Current Samsung reproduction and recovery procedures belong to
 [Android troubleshooting](../android-troubleshooting.md).

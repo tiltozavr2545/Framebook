@@ -290,8 +290,8 @@ final class SyncEngine {
     );
   }
 
-  /// Explicit repair only: preserve corrupt originals and leave newer formats alone.
-  Future<SyncReport> restoreAndRepair(SyncState backup) async {
+  /// Archive and remove corrupt originals before replacing the local library.
+  Future<void> removeBrokenStateFiles() async {
     final files = await _remote.list();
     final broken = <({RemoteFile file, List<int> bytes})>[];
     for (final file in _mains(files)) {
@@ -306,7 +306,6 @@ final class SyncEngine {
     if (broken.isEmpty) {
       throw const SyncException(SyncFailure.failed, 'No broken file to repair');
     }
-    await _store.replaceWith(backup, deviceId: deviceId, now: _now);
     for (final item in broken) {
       final archive = 'framebook-corrupt-${item.file.id}-$_now.json.gz';
       await _remote.create(archive, item.bytes);
@@ -324,7 +323,6 @@ final class SyncEngine {
     for (final item in broken) {
       await _remote.delete(item.file.id);
     }
-    return sync();
   }
 
   /// The daily copies, newest first.
